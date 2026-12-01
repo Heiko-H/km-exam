@@ -48,6 +48,7 @@ export interface Examiner {
   shortcode: string;
   country: string;
   details: string;
+  is_admin?: boolean;
   modification_date: string;
 }
 

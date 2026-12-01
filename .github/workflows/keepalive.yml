@@ -1,0 +1,21 @@
+name: Supabase keep-alive
+
+# Free projects are paused after 7 days without activity; a weekly request prevents that.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' "$SUPABASE_URL/rest/v1/techniques?select=id&limit=1" -H "apikey: $SUPABASE_KEY")
+          echo "HTTP $status"
+          # 200 (or 401 without a session) proves the project is awake.
+          if [ "$status" -ge 500 ] || [ "$status" = "000" ]; then exit 1; fi

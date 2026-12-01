@@ -12,9 +12,9 @@ const eventMessageKeys: MessageKey[] = [
   'events.confirmDeleteExam', 'events.confirmDeleteEvent', 'events.confirmTitle', 'events.confirmAction', 'events.passVotes', 'events.openResultsFor', 'events.candidateCount', 'events.showCandidates', 'toast.resultsUnavailable', 'events.eventSaveRequired',
   'events.generateRandom', 'events.addTechniques', 'events.noExams', 'events.editEvent', 'events.openEvent', 'events.examLevel',
   'events.selectedTechniques', 'events.readOnly', 'events.isArchived', 'events.end', 'events.exams', 'events.viewExam', 'events.viewTechnique', 'events.noTechniqueDetails', 'profile.countryNoResults',
-  'events.searchExaminer', 'events.noExaminerMatches', 'events.removeExaminer', 'events.examinerHasCandidates', 'events.cannotRemoveSelf',
+  'events.searchExaminer', 'events.noExaminerMatches', 'events.removeExaminer', 'events.examinerHasCandidates', 'events.cannotRemoveSelf', 'profile.exportLocalData',
 ];
-const languageSpecificEventKeys: MessageKey[] = ['events.involvedOnly', 'events.cancelAttendance', 'events.confirmTitle', 'events.passVotes', 'events.openResultsFor', 'events.candidateCount', 'events.showCandidates', 'toast.resultsUnavailable', 'events.eventSaveRequired', 'events.examLevel', 'events.readOnly', 'events.isArchived', 'events.end', 'events.exams', 'events.viewExam', 'events.viewTechnique', 'events.noTechniqueDetails', 'profile.countryNoResults', 'events.searchExaminer', 'events.noExaminerMatches', 'events.removeExaminer', 'events.examinerHasCandidates', 'events.cannotRemoveSelf'];
+const languageSpecificEventKeys: MessageKey[] = ['events.involvedOnly', 'events.cancelAttendance', 'events.confirmTitle', 'events.passVotes', 'events.openResultsFor', 'events.candidateCount', 'events.showCandidates', 'toast.resultsUnavailable', 'events.eventSaveRequired', 'events.examLevel', 'events.readOnly', 'events.isArchived', 'events.end', 'events.exams', 'events.viewExam', 'events.viewTechnique', 'events.noTechniqueDetails', 'profile.countryNoResults', 'events.searchExaminer', 'events.noExaminerMatches', 'events.removeExaminer', 'events.examinerHasCandidates', 'events.cannotRemoveSelf', 'profile.exportLocalData'];
 
 function readDataFile<T>(name: string): T {
   return JSON.parse(readFileSync(resolve(process.cwd(), 'data', name), 'utf8')) as T;

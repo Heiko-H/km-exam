@@ -1,0 +1,42 @@
+name: Apply Supabase migrations
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'supabase/**'
+      - 'data/**'
+      - 'build/generate-seed.mjs'
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate seed
+        run: pnpm db:seed:generate
+      - name: Link project
+        run: node node_modules/supabase/dist/supabase.js link --project-ref "$SUPABASE_PROJECT_REF" --yes
+      - name: Push migrations and seed
+        run: node node_modules/supabase/dist/supabase.js db push --remote --include-seed --password "$SUPABASE_DB_PASSWORD" --yes

@@ -2,8 +2,7 @@
 /// <reference types="vite-plugin-pwa/client" />
 /// <reference types="vite-plugin-pwa/react" />
 
-declare module 'virtual:encrypted-data' {
-  import type { EncryptedPayload } from '../build/encrypt-plugin';
-
-  export const encryptedData: EncryptedPayload;
+interface ImportMetaEnv {
+  readonly VITE_SUPABASE_URL: string;
+  readonly VITE_SUPABASE_PUBLISHABLE_KEY: string;
 }

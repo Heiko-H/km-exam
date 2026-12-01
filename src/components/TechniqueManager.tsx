@@ -37,9 +37,10 @@ interface TechniqueManagerProps {
   onLock: () => void;
   onSaveItem: (item: Technique) => void;
   onSaveTag: (tag: Tag) => void;
+  canEdit?: boolean;
 }
 
-export function TechniqueManager({ items, tags, activeRoute, onNavigate, onLock, onSaveItem, onSaveTag }: TechniqueManagerProps) {
+export function TechniqueManager({ items, tags, activeRoute, onNavigate, onLock, onSaveItem, onSaveTag, canEdit = false }: TechniqueManagerProps) {
   const { t, language } = useI18n();
   const [tab, setTab] = useState<'techniques' | 'tags'>('techniques');
   const [query, setQuery] = useState('');
@@ -114,8 +115,8 @@ export function TechniqueManager({ items, tags, activeRoute, onNavigate, onLock,
             <button aria-selected={tab === 'tags'} className={`rounded-md px-4 py-2 text-sm font-medium ${tab === 'tags' ? 'bg-primary text-white' : 'text-slate-300'}`} onClick={() => changeTab('tags')} role="tab" type="button">{t('tech.tabTags')}</button>
           </div>
           <div className="flex gap-2">
-            {tab === 'techniques' && <IconButton icon="plus" label={t('tech.new')} onClick={() => setEditingItem(newTechnique())} />}
-            {tab === 'tags' && <IconButton icon="plus" label={t('tech.newTag')} onClick={() => setEditingTag({ id: crypto.randomUUID(), title: '', text: '', modification_date: new Date().toISOString() })} />}
+            {canEdit && tab === 'techniques' && <IconButton icon="plus" label={t('tech.new')} onClick={() => setEditingItem(newTechnique())} />}
+            {canEdit && tab === 'tags' && <IconButton icon="plus" label={t('tech.newTag')} onClick={() => setEditingTag({ id: crypto.randomUUID(), title: '', text: '', modification_date: new Date().toISOString() })} />}
             <IconButton disabled icon="upload" label={t('tech.upload')} />
             <IconButton disabled icon="download" label={t('tech.download')} />
           </div>
@@ -153,7 +154,7 @@ export function TechniqueManager({ items, tags, activeRoute, onNavigate, onLock,
                   <span className="hidden min-w-0 flex-wrap gap-1 sm:flex">
                     {item.tags.map((id) => <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300" key={id}>{localizedTags.get(id) ?? id}</span>)}
                   </span>
-                  <IconButton icon="edit" label={t('tech.edit')} onClick={() => setEditingItem(item)} />
+                  {canEdit ? <IconButton icon="edit" label={t('tech.edit')} onClick={() => setEditingItem(item)} /> : <span />}
                   <span className="col-span-2 text-xs text-slate-400 sm:hidden">{categoryName(item.category, t)}{item.tags.length ? ` · ${item.tags.map((id) => localizedTags.get(id) ?? id).join(', ')}` : ''}</span>
                 </div>
               );
@@ -169,9 +170,9 @@ export function TechniqueManager({ items, tags, activeRoute, onNavigate, onLock,
               const tag = value as Tag;
               return (
                 <div className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-3 border-b border-slate-700/70 px-4 last:border-0" key={tag.id}>
-                  <button className="min-w-0 flex-1 truncate py-3 text-left font-medium text-white" onClick={() => setEditingTag(tag)} type="button">{localize(tag, language).text || tag.text || '—'}</button>
+                  <button className="min-w-0 flex-1 truncate py-3 text-left font-medium text-white" disabled={!canEdit} onClick={() => setEditingTag(tag)} type="button">{localize(tag, language).text || tag.text || '—'}</button>
                   <span className="text-xs tabular-nums text-slate-400">{tag.modification_date.slice(0, 10)}</span>
-                  <IconButton icon="edit" label={t('tech.edit')} onClick={() => setEditingTag(tag)} />
+                  {canEdit ? <IconButton icon="edit" label={t('tech.edit')} onClick={() => setEditingTag(tag)} /> : <span />}
                 </div>
               );
             })}
@@ -193,8 +194,8 @@ export function TechniqueManager({ items, tags, activeRoute, onNavigate, onLock,
           </div>
         </div>
       </main>
-      {editingItem && <TechniqueEditor item={editingItem} tags={tags} onClose={() => setEditingItem(null)} onSave={saveTechnique} />}
-      {editingTag && <TagEditor tag={editingTag} onClose={() => setEditingTag(null)} onSave={saveTag} />}
+      {canEdit && editingItem && <TechniqueEditor item={editingItem} tags={tags} onClose={() => setEditingItem(null)} onSave={saveTechnique} />}
+      {canEdit && editingTag && <TagEditor tag={editingTag} onClose={() => setEditingTag(null)} onSave={saveTag} />}
     </>
   );
 }

@@ -8,9 +8,16 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "migration:sql": "node build/generate-sql-migration.mjs"
+    "db:setup": "node scripts/setup.mjs",
+    "db:link": "node scripts/setup.mjs --only link",
+    "db:push": "node scripts/setup.mjs --only push",
+    "db:seed:generate": "node build/generate-seed.mjs",
+    "db:types": "node scripts/setup.mjs --only types",
+    "db:admins": "node scripts/setup.mjs --only admins",
+    "db:import-legacy": "node scripts/import-legacy.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "latest",
     "@tiptap/extension-text-style": "latest",
     "@tiptap/pm": "latest",
@@ -31,6 +38,8 @@
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "@vite-pwa/assets-generator": "^2.0.0",
+    "dotenv": "^18.0.10",
+    "supabase": "^3.5.0",
     "typescript": "latest",
     "vitest": "latest"
   }
