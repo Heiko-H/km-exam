@@ -4,8 +4,7 @@ import { useI18n } from '../i18n/I18nProvider';
 
 export function Placeholder({ route, onNavigate, onLock }: { route: AppRoute; onNavigate: (route: AppRoute) => void; onLock: () => void }) {
   const { t } = useI18n();
-  const isTraining = route === 'training';
-  const title = isTraining ? t('placeholder.training') : t('placeholder.refreshData');
+  const title = route === 'training' ? t('placeholder.training') : route === 'news' ? t('placeholder.news') : t('placeholder.events');
   return (
     <>
       <PageHeader activeRoute={route} onLock={onLock} onNavigate={onNavigate} title={title} />

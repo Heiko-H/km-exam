@@ -40,3 +40,5 @@ jobs:
         run: node node_modules/supabase/dist/supabase.js link --project-ref "$SUPABASE_PROJECT_REF" --yes
       - name: Push migrations and seed
         run: node node_modules/supabase/dist/supabase.js db push --remote --include-seed --password "$SUPABASE_DB_PASSWORD" --yes
+      - name: Deploy Edge Function admin-users
+        run: node node_modules/supabase/dist/supabase.js functions deploy admin-users --use-api --no-verify-jwt --yes

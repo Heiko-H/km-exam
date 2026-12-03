@@ -7,7 +7,7 @@ import { messages, type MessageKey } from './messages';
 
 const translatedLanguages: TranslationLanguage[] = ['en', 'fr', 'it', 'es'];
 const eventMessageKeys: MessageKey[] = [
-  'events.involvedOnly', 'events.sortBy', 'events.categoryFilter', 'events.emptyTechniques', 'events.techniqueRange', 'events.selectedCount', 'events.applySelection',
+  'events.involvedOnly', 'events.sortBy', 'events.emptyTechniques', 'events.techniqueRange', 'events.selectedCount', 'events.applySelection',
   'events.cancelAttendance', 'events.confirmDeleteCandidate',
   'events.confirmDeleteExam', 'events.confirmDeleteEvent', 'events.confirmTitle', 'events.confirmAction', 'events.passVotes', 'events.openResultsFor', 'events.candidateCount', 'events.showCandidates', 'toast.resultsUnavailable', 'events.eventSaveRequired',
   'events.generateRandom', 'events.addTechniques', 'events.noExams', 'events.editEvent', 'events.openEvent', 'events.examLevel',
@@ -24,17 +24,16 @@ describe('localize', () => {
   it('uses the requested language, then English, then German as a fallback', () => {
     const item: LocalizedText = {
       title: 'Deutsch',
-      text: 'Deutsch',
       details: 'Deutsche Details',
       translations: {
-        en: { text: 'English', details: 'English details' },
-        fr: { text: 'Français' },
+        en: { title: 'English', details: 'English details' },
+        fr: { title: 'Français' },
       },
     };
 
-    expect(localize(item, 'fr')).toMatchObject({ title: 'Français', text: 'Français', details: 'English details' });
-    expect(localize(item, 'it')).toMatchObject({ title: 'English', text: 'English', details: 'English details' });
-    expect(localize(item, 'de')).toMatchObject({ title: 'Deutsch', text: 'Deutsch', details: 'Deutsche Details' });
+    expect(localize(item, 'fr')).toMatchObject({ title: 'Français', details: 'English details' });
+    expect(localize(item, 'it')).toMatchObject({ title: 'English', details: 'English details' });
+    expect(localize(item, 'de')).toMatchObject({ title: 'Deutsch', details: 'Deutsche Details' });
   });
 
   it('provides dedicated translations for new exam-event UI in every supported language', () => {

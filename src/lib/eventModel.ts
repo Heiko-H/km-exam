@@ -55,5 +55,5 @@ export function getExaminerShortcode(examiners: readonly Examiner[], examinerId:
 }
 
 export function allCandidateLevels(levels: readonly Level[]): Level[] {
-  return [...new Set(levels)].sort((a, b) => a - b);
+  return [...new Set(levels)];
 }

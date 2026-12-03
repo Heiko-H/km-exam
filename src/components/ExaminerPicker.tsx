@@ -28,6 +28,7 @@ export function ExaminerPicker({ examiners, examinerIds, activeExaminerId, assig
     const collator = new Intl.Collator(language, { sensitivity: 'base' });
     return examiners
       .filter((item) => !examinerIds.includes(item.id))
+      .filter((item) => (item.permissions ?? []).includes('participate_exams'))
       .filter((item) => !normalizedQuery || [item.shortcode, item.name, item.email].some((value) => normalized(value, language).includes(normalizedQuery)))
       .sort((left, right) => collator.compare(left.name, right.name))
       .slice(0, 8);

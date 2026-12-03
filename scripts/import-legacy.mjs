@@ -4,6 +4,24 @@ import { loadEnv, validateEnv } from './lib/env.mjs';
 import { adminClient } from './lib/supabase.mjs';
 
 const LANGUAGES = ['en', 'fr', 'it', 'es'];
+const LEVEL_TAG_IDS = {
+  1: 'b0000000-0000-4000-8000-000000000001',
+  2: 'b0000000-0000-4000-8000-000000000002',
+  3: 'b0000000-0000-4000-8000-000000000003',
+  4: 'b0000000-0000-4000-8000-000000000004',
+  5: 'b0000000-0000-4000-8000-000000000005',
+};
+const GENERAL_TASK_TAG_ID = 'b0000000-0000-4000-8000-000000000006';
+
+export function legacyLevelId(value) {
+  const legacy = String(value).match(/^(?:level-)?([1-5])$/)?.[1];
+  return legacy ? LEVEL_TAG_IDS[legacy] : value;
+}
+
+function normalizedRandomConfig(config) {
+  if (!config) return null;
+  return Object.fromEntries(Object.entries(config).map(([level, count]) => [legacyLevelId(level), count]));
+}
 
 function time(value) {
   const parsed = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? `${value}T00:00:00.000Z` : value);
@@ -39,12 +57,12 @@ export function eventRows(event) {
     exams: [], exam_techniques: [], candidates: [], candidate_levels: [], candidate_examiners: [], evaluations: [], task_evaluations: [],
   };
   for (const exam of event.exams ?? []) {
-    rows.exams.push({ id: exam.id, event_id: eventId, name: exam.name, level: exam.level, kind: exam.kind === 'random' ? 'random' : 'general', seed_number: exam.seedNumber ?? null, random_config: exam.randomConfig ?? null, modification_date: iso(exam.modification_date || event.modification_date) });
+    rows.exams.push({ id: exam.id, event_id: eventId, name: exam.name, level: legacyLevelId(exam.level), kind: exam.kind === 'random' ? 'random' : 'general', seed_number: exam.seedNumber ?? null, random_config: normalizedRandomConfig(exam.randomConfig), modification_date: iso(exam.modification_date || event.modification_date) });
     [...new Set(exam.techniqueIds ?? [])].forEach((techniqueId, index) => rows.exam_techniques.push({ event_id: eventId, exam_id: exam.id, technique_id: techniqueId, order_index: index }));
   }
   for (const candidate of event.candidates ?? []) {
     rows.candidates.push({ id: candidate.id, event_id: eventId, name: candidate.name, email: candidate.email || null, cancelled: Boolean(candidate.cancelled), modification_date: modification });
-    for (const level of new Set(candidate.levels ?? [])) rows.candidate_levels.push({ event_id: eventId, candidate_id: candidate.id, level });
+    for (const level of new Set(candidate.levels ?? [])) rows.candidate_levels.push({ event_id: eventId, candidate_id: candidate.id, level: legacyLevelId(level) });
     const examiners = candidate.examinerIds?.length ? candidate.examinerIds : (candidate.examinerId ? [candidate.examinerId] : []);
     for (const examinerId of new Set(examiners)) rows.candidate_examiners.push({ event_id: eventId, candidate_id: candidate.id, examiner_id: examinerId });
   }
@@ -107,7 +125,7 @@ export async function importLegacy(data, { client, dryRun = false, log = console
     if (techniqueDates.has(item.id) && time(item.modification_date) <= techniqueDates.get(item.id)) { summary.skipped += 1; continue; }
     log(`  Technik ${item.title || item.text}`);
     if (!dryRun) {
-      check(await client.from('techniques').upsert({ id: item.id, category: item.category, title: item.title || item.text, teaser: item.teaser ?? null, details_html: item.details ?? null, modification_date: iso(item.modification_date) }), `Technik ${item.id}`);
+      check(await client.from('techniques').upsert({ id: item.id, title: item.title || item.text, teaser: item.teaser ?? null, details_html: item.details ?? null, modification_date: iso(item.modification_date) }), `Technik ${item.id}`);
       check(await client.from('technique_translations').delete().eq('technique_id', item.id), `Technik ${item.id}`);
       const translations = LANGUAGES.flatMap((language) => {
         const content = item.translations?.[language];
@@ -116,7 +134,9 @@ export async function importLegacy(data, { client, dryRun = false, log = console
       });
       if (translations.length) check(await client.from('technique_translations').insert(translations), `Technik ${item.id}`);
       check(await client.from('technique_tags').delete().eq('technique_id', item.id), `Technik ${item.id}`);
-      if (item.tags?.length) check(await client.from('technique_tags').insert([...new Set(item.tags)].map((tagId) => ({ technique_id: item.id, tag_id: tagId }))), `Technik ${item.id}`);
+      const categoryTag = LEVEL_TAG_IDS[String(item.category).replace('level-', '')] ?? (item.category === 'general' ? GENERAL_TASK_TAG_ID : undefined);
+      const tagIds = [...new Set([...(item.tags ?? []), categoryTag].filter(Boolean))];
+      if (tagIds.length) check(await client.from('technique_tags').insert(tagIds.map((tagId) => ({ technique_id: item.id, tag_id: tagId }))), `Technik ${item.id}`);
     }
     summary.techniques += 1;
   }

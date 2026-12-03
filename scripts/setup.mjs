@@ -150,6 +150,18 @@ export function createSteps() {
       },
     },
     {
+      name: 'functions',
+      inputs: ['SUPABASE_PROJECT_REF', 'SUPABASE_ACCESS_TOKEN', 'APP_SITE_URL'],
+      hint: ['SUPABASE_ACCESS_TOKEN', 'APP_SITE_URL'],
+      extra: () => filesContent(resolve(ROOT, 'supabase', 'functions', 'admin-users')),
+      async run(ctx) {
+        if (ctx.dryRun) return 'würde Secret APP_SITE_URL setzen und Edge Function admin-users deployen';
+        runCli(['secrets', 'set', `APP_SITE_URL=${ctx.env.APP_SITE_URL}`], ctx.env);
+        runCli(['functions', 'deploy', 'admin-users', '--use-api', '--no-verify-jwt'], ctx.env);
+        return 'Edge Function admin-users deployt';
+      },
+    },
+    {
       name: 'types',
       inputs: ['SUPABASE_PROJECT_REF'],
       hint: ['SUPABASE_ACCESS_TOKEN'],
@@ -167,9 +179,9 @@ export function createSteps() {
       inputs: ['ADMIN_EMAILS', 'SUPABASE_SECRET_KEY'],
       hint: ['ADMIN_EMAILS'],
       async run(ctx) {
-        if (ctx.dryRun) return `würde Admins setzen: ${ctx.env.ADMIN_EMAILS}`;
+        if (ctx.dryRun) return `würde is_admin vergeben an: ${ctx.env.ADMIN_EMAILS} (entzieht nichts)`;
         const changes = await syncAdmins(ctx.env, { log: ctx.log });
-        return changes ? `${changes} Admin-Änderung(en)` : 'Admins bereits aktuell';
+        return changes ? `${changes} Admin(s) ergänzt` : 'Admins bereits aktuell';
       },
     },
   ];

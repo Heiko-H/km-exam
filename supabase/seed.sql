@@ -2,25 +2,47 @@
 
 begin;
 
-insert into public.techniques (id, category, title, teaser, details_html, modification_date) values
-  ('e99e4547-c4b7-4646-89c9-5d5fc8473727', 'level-1', 'Abwehr von Haken', 'Auf Distanz und mit stabiler Deckung arbeiten.', '<p>Auf Distanz und mit stabiler Deckung arbeiten.</p>', '2026-11-26T00:00:00.000Z'),
-  ('3ff4f311-f932-461a-8048-7ae3bbeb3de1', 'level-1', 'Taktisches gehen', 'Bewege dich kontrolliert und behalte den Gegner im Blick.', '<p>Bewege dich kontrolliert und behalte den Gegner im Blick.</p>', '2026-11-26T00:00:00.000Z'),
-  ('fc421563-87de-4442-856b-d5c2b8a450ea', 'level-1', 'Fallschule nach vorne', 'Schütze Kopf und Gelenke bei der Vorwärtsrolle.', '<p>Schütze Kopf und Gelenke bei der Vorwärtsrolle.</p>', '2026-11-26T00:00:00.000Z'),
-  ('714a416a-2e75-43b1-aed2-ed9b3e4e0217', 'level-2', 'Verteidigung gegen Frontkick', 'Distanz schließen und den Gegenangriff kontrolliert ausführen.', '<p>Distanz schließen und den Gegenangriff kontrolliert ausführen.</p>', '2026-11-26T00:00:00.000Z'),
-  ('9d2873ec-de2b-4f78-8afc-62a30b56a37d', 'level-2', 'Verteidigung gegen Mittelstufekick', 'Achte auf Deckung und sichere Distanz nach der Abwehr.', '<p>Achte auf Deckung und sichere Distanz nach der Abwehr.</p>', '2026-11-26T00:00:00.000Z'),
-  ('ed50f335-8332-4c3b-b8ed-cdc231dc7096', 'level-3', 'Abwehr gegen Angriff mit Baseballschläger', 'Sicherheit und Fluchtmöglichkeit haben Vorrang.', '<p>Sicherheit und Fluchtmöglichkeit haben Vorrang.</p>', '2026-11-26T00:00:00.000Z'),
-  ('eff974d6-8792-4d40-a891-db9db20ae418', 'level-3', 'Boden Mount, würgen am Hals', 'Schütze den Hals und arbeite an einer kontrollierten Befreiung.', '<p>Schütze den Hals und arbeite an einer kontrollierten Befreiung.</p>', '2026-11-26T00:00:00.000Z'),
-  ('a4f0c7b7-63c4-470f-8379-8907de12c578', 'level-4', 'Messbedrohnung (außen) am Hals', 'Vermeide unnötige Bewegungen und löse dich kontrolliert.', '<p>Vermeide unnötige Bewegungen und löse dich kontrolliert.</p>', '2026-11-26T00:00:00.000Z'),
-  ('e2fd9c9c-747c-4493-beba-559c42ca98a5', 'level-4', 'Messerangriff Kommando', 'Setze eine klare Bewegung mit anschließender Flucht um.', '<p>Setze eine klare Bewegung mit anschließender Flucht um.</p>', '2026-11-26T00:00:00.000Z'),
-  ('9ab8a517-7beb-4326-ac1f-44ae7cc2c04f', 'level-4', 'Messerangriff Eispickel', 'Schütze Kopf und Körper und verlasse die Gefahrenzone.', '<p>Schütze Kopf und Körper und verlasse die Gefahrenzone.</p>', '2026-11-26T00:00:00.000Z'),
-  ('d03d31d0-cabf-49d6-aa57-415142affc2d', 'level-5', 'Bedrohung Pistole Kopf frontal', 'Priorität hat eine sichere Lagebeurteilung und Deeskalation.', '<p>Priorität hat eine sichere Lagebeurteilung und Deeskalation.</p>', '2026-11-26T00:00:00.000Z'),
-  ('17f5ae0d-1072-4d11-8d1e-cec4229bfefc', 'level-5', 'Bedrohung Pistole Bauch frontal', 'Handle kontrolliert und nutze eine sichere Fluchtmöglichkeit.', '<p>Handle kontrolliert und nutze eine sichere Fluchtmöglichkeit.</p>', '2026-11-26T00:00:00.000Z'),
-  ('5a6a83c5-4b79-42bd-8d76-de4dc2973e99', 'general', 'Sparring (2 Gegner)', 'Prüfung gegen zwei Gegner gleichzeitig.', '<p>Prüfung gegen zwei Gegner gleichzeitig.</p>', '2026-11-26T00:00:00.000Z'),
-  ('e9342734-5e8c-4272-90ad-0aa3087c45c5', 'general', 'Sparring (3 Gegner)', 'Prüfung gegen drei Gegner gleichzeitig.', '<p>Prüfung gegen drei Gegner gleichzeitig.</p>', '2026-11-26T00:00:00.000Z'),
-  ('5a6ea0aa-926d-40ea-bc89-4f2d002d8461', 'general', 'Schattenboxen', 'Techniken und Kombinationen ohne Partner ausführen.', '<p>Techniken und Kombinationen ohne Partner ausführen.</p>', '2026-11-26T00:00:00.000Z'),
-  ('a052d4b1-14a0-41b7-97a4-23851cd323ba', 'general', 'Grappling', 'Bodenkampf mit einem Trainingspartner.', '<p>Bodenkampf mit einem Trainingspartner.</p>', '2026-11-26T00:00:00.000Z'),
-  ('e383e3ca-d6a5-4fd6-88c3-21eb6cb6b339', 'general', 'Gegner-Zirkel', 'Mehrere Gegner nacheinander abwehren.', '<p>Mehrere Gegner nacheinander abwehren.</p>', '2026-11-26T00:00:00.000Z')
-on conflict (id) do update set category = excluded.category, title = excluded.title, teaser = excluded.teaser, details_html = excluded.details_html, modification_date = excluded.modification_date where excluded.modification_date > public.techniques.modification_date;
+insert into public.permissions (code, sort) values
+  ('is_admin', 0),
+  ('read_techniques', 10),
+  ('write_techniques', 11),
+  ('write_tags', 12),
+  ('participate_exams', 20),
+  ('create_exams', 21),
+  ('read_news', 30),
+  ('write_news', 31),
+  ('read_events', 40),
+  ('write_events', 41),
+  ('edit_users', 50)
+on conflict (code) do update set sort = excluded.sort;
+
+insert into public.roles (id, name, description, is_default, modification_date) values
+  ('a0000000-0000-4000-8000-000000000001', 'Leser', 'Alle Leserechte', TRUE, now())
+on conflict do nothing;
+
+insert into public.role_permissions (role_id, permission)
+select 'a0000000-0000-4000-8000-000000000001', code from (values ('read_techniques'), ('read_news'), ('read_events')) as defaults(code)
+where not exists (select 1 from public.role_permissions where role_id = 'a0000000-0000-4000-8000-000000000001');
+
+insert into public.techniques (id, title, teaser, details_html, modification_date) values
+  ('e99e4547-c4b7-4646-89c9-5d5fc8473727', 'Abwehr von Haken', 'Auf Distanz und mit stabiler Deckung arbeiten.', '<p>Auf Distanz und mit stabiler Deckung arbeiten.</p>', '2026-11-26T00:00:00.000Z'),
+  ('3ff4f311-f932-461a-8048-7ae3bbeb3de1', 'Taktisches gehen', 'Bewege dich kontrolliert und behalte den Gegner im Blick.', '<p>Bewege dich kontrolliert und behalte den Gegner im Blick.</p>', '2026-11-26T00:00:00.000Z'),
+  ('fc421563-87de-4442-856b-d5c2b8a450ea', 'Fallschule nach vorne', 'Schütze Kopf und Gelenke bei der Vorwärtsrolle.', '<p>Schütze Kopf und Gelenke bei der Vorwärtsrolle.</p>', '2026-11-26T00:00:00.000Z'),
+  ('714a416a-2e75-43b1-aed2-ed9b3e4e0217', 'Verteidigung gegen Frontkick', 'Distanz schließen und den Gegenangriff kontrolliert ausführen.', '<p>Distanz schließen und den Gegenangriff kontrolliert ausführen.</p>', '2026-11-26T00:00:00.000Z'),
+  ('9d2873ec-de2b-4f78-8afc-62a30b56a37d', 'Verteidigung gegen Mittelstufekick', 'Achte auf Deckung und sichere Distanz nach der Abwehr.', '<p>Achte auf Deckung und sichere Distanz nach der Abwehr.</p>', '2026-11-26T00:00:00.000Z'),
+  ('ed50f335-8332-4c3b-b8ed-cdc231dc7096', 'Abwehr gegen Angriff mit Baseballschläger', 'Sicherheit und Fluchtmöglichkeit haben Vorrang.', '<p>Sicherheit und Fluchtmöglichkeit haben Vorrang.</p>', '2026-11-26T00:00:00.000Z'),
+  ('eff974d6-8792-4d40-a891-db9db20ae418', 'Boden Mount, würgen am Hals', 'Schütze den Hals und arbeite an einer kontrollierten Befreiung.', '<p>Schütze den Hals und arbeite an einer kontrollierten Befreiung.</p>', '2026-11-26T00:00:00.000Z'),
+  ('a4f0c7b7-63c4-470f-8379-8907de12c578', 'Messbedrohnung (außen) am Hals', 'Vermeide unnötige Bewegungen und löse dich kontrolliert.', '<p>Vermeide unnötige Bewegungen und löse dich kontrolliert.</p>', '2026-11-26T00:00:00.000Z'),
+  ('e2fd9c9c-747c-4493-beba-559c42ca98a5', 'Messerangriff Kommando', 'Setze eine klare Bewegung mit anschließender Flucht um.', '<p>Setze eine klare Bewegung mit anschließender Flucht um.</p>', '2026-11-26T00:00:00.000Z'),
+  ('9ab8a517-7beb-4326-ac1f-44ae7cc2c04f', 'Messerangriff Eispickel', 'Schütze Kopf und Körper und verlasse die Gefahrenzone.', '<p>Schütze Kopf und Körper und verlasse die Gefahrenzone.</p>', '2026-11-26T00:00:00.000Z'),
+  ('d03d31d0-cabf-49d6-aa57-415142affc2d', 'Bedrohung Pistole Kopf frontal', 'Priorität hat eine sichere Lagebeurteilung und Deeskalation.', '<p>Priorität hat eine sichere Lagebeurteilung und Deeskalation.</p>', '2026-11-26T00:00:00.000Z'),
+  ('17f5ae0d-1072-4d11-8d1e-cec4229bfefc', 'Bedrohung Pistole Bauch frontal', 'Handle kontrolliert und nutze eine sichere Fluchtmöglichkeit.', '<p>Handle kontrolliert und nutze eine sichere Fluchtmöglichkeit.</p>', '2026-11-26T00:00:00.000Z'),
+  ('5a6a83c5-4b79-42bd-8d76-de4dc2973e99', 'Sparring (2 Gegner)', 'Prüfung gegen zwei Gegner gleichzeitig.', '<p>Prüfung gegen zwei Gegner gleichzeitig.</p>', '2026-11-26T00:00:00.000Z'),
+  ('e9342734-5e8c-4272-90ad-0aa3087c45c5', 'Sparring (3 Gegner)', 'Prüfung gegen drei Gegner gleichzeitig.', '<p>Prüfung gegen drei Gegner gleichzeitig.</p>', '2026-11-26T00:00:00.000Z'),
+  ('5a6ea0aa-926d-40ea-bc89-4f2d002d8461', 'Schattenboxen', 'Techniken und Kombinationen ohne Partner ausführen.', '<p>Techniken und Kombinationen ohne Partner ausführen.</p>', '2026-11-26T00:00:00.000Z'),
+  ('a052d4b1-14a0-41b7-97a4-23851cd323ba', 'Grappling', 'Bodenkampf mit einem Trainingspartner.', '<p>Bodenkampf mit einem Trainingspartner.</p>', '2026-11-26T00:00:00.000Z'),
+  ('e383e3ca-d6a5-4fd6-88c3-21eb6cb6b339', 'Gegner-Zirkel', 'Mehrere Gegner nacheinander abwehren.', '<p>Mehrere Gegner nacheinander abwehren.</p>', '2026-11-26T00:00:00.000Z')
+on conflict (id) do update set title = excluded.title, teaser = excluded.teaser, details_html = excluded.details_html, modification_date = excluded.modification_date where excluded.modification_date > public.techniques.modification_date;
 
 insert into public.technique_translations (technique_id, language, title, teaser, details_html) values
   ('e99e4547-c4b7-4646-89c9-5d5fc8473727', 'en', 'Defense against hooks', 'Maintain distance and a stable guard.', '<p>Maintain distance and a stable guard.</p>'),
@@ -93,14 +115,23 @@ insert into public.technique_translations (technique_id, language, title, teaser
   ('e383e3ca-d6a5-4fd6-88c3-21eb6cb6b339', 'es', 'Circuito de oponentes', 'Defiéndete de varios oponentes uno tras otro.', '<p>Defiéndete de varios oponentes uno tras otro.</p>')
 on conflict (technique_id, language) do update set title = excluded.title, teaser = excluded.teaser, details_html = excluded.details_html;
 
-insert into public.tags (id, title, modification_date) values
-  ('bca3d2ea-be6b-4ba5-a7b6-384f546cdd4d', 'Pistole', '2026-11-26T00:00:00.000Z'),
-  ('240834ed-11f5-4b92-8247-ff9fd0319977', 'Messer', '2026-11-26T00:00:00.000Z'),
-  ('188eb846-66bd-47ad-8965-56a6b79545fb', 'Baton', '2026-11-26T00:00:00.000Z'),
-  ('bb69ee1c-c500-42ae-b067-500b88267041', 'Schlag', '2026-11-26T00:00:00.000Z'),
-  ('4579afcd-ab81-464e-8ae6-9db581c94032', 'Tritt', '2026-11-26T00:00:00.000Z'),
-  ('2cf69eaa-5b97-4ad5-9ec2-9ffe58c9e7f4', 'Boden', '2026-11-26T00:00:00.000Z')
+insert into public.tags (id, title, modification_date, is_exam_level, is_general_task) values
+  ('bca3d2ea-be6b-4ba5-a7b6-384f546cdd4d', 'Pistole', '2026-11-26T00:00:00.000Z', FALSE, FALSE),
+  ('240834ed-11f5-4b92-8247-ff9fd0319977', 'Messer', '2026-11-26T00:00:00.000Z', FALSE, FALSE),
+  ('188eb846-66bd-47ad-8965-56a6b79545fb', 'Baton', '2026-11-26T00:00:00.000Z', FALSE, FALSE),
+  ('bb69ee1c-c500-42ae-b067-500b88267041', 'Schlag', '2026-11-26T00:00:00.000Z', FALSE, FALSE),
+  ('4579afcd-ab81-464e-8ae6-9db581c94032', 'Tritt', '2026-11-26T00:00:00.000Z', FALSE, FALSE),
+  ('2cf69eaa-5b97-4ad5-9ec2-9ffe58c9e7f4', 'Boden', '2026-11-26T00:00:00.000Z', FALSE, FALSE)
 on conflict (id) do update set title = excluded.title, modification_date = excluded.modification_date where excluded.modification_date > public.tags.modification_date;
+
+insert into public.tags (id, title, modification_date, is_exam_level, is_general_task) values
+  ('b0000000-0000-4000-8000-000000000001', 'Stufe 1', '2026-11-26T00:00:00.000Z', TRUE, FALSE),
+  ('b0000000-0000-4000-8000-000000000002', 'Stufe 2', '2026-11-26T00:00:00.000Z', TRUE, FALSE),
+  ('b0000000-0000-4000-8000-000000000003', 'Stufe 3', '2026-11-26T00:00:00.000Z', TRUE, FALSE),
+  ('b0000000-0000-4000-8000-000000000004', 'Stufe 4', '2026-11-26T00:00:00.000Z', TRUE, FALSE),
+  ('b0000000-0000-4000-8000-000000000005', 'Stufe 5', '2026-11-26T00:00:00.000Z', TRUE, FALSE),
+  ('b0000000-0000-4000-8000-000000000006', 'Allgemeine Aufgabe', '2026-11-26T00:00:00.000Z', FALSE, TRUE)
+on conflict (id) do nothing;
 
 insert into public.tag_translations (tag_id, language, title) values
   ('bca3d2ea-be6b-4ba5-a7b6-384f546cdd4d', 'en', 'Pistol'),
@@ -131,16 +162,33 @@ on conflict (tag_id, language) do update set title = excluded.title;
 
 insert into public.technique_tags (technique_id, tag_id) values
   ('e99e4547-c4b7-4646-89c9-5d5fc8473727', 'bb69ee1c-c500-42ae-b067-500b88267041'),
+  ('e99e4547-c4b7-4646-89c9-5d5fc8473727', 'b0000000-0000-4000-8000-000000000001'),
+  ('3ff4f311-f932-461a-8048-7ae3bbeb3de1', 'b0000000-0000-4000-8000-000000000001'),
+  ('fc421563-87de-4442-856b-d5c2b8a450ea', 'b0000000-0000-4000-8000-000000000001'),
   ('714a416a-2e75-43b1-aed2-ed9b3e4e0217', '4579afcd-ab81-464e-8ae6-9db581c94032'),
+  ('714a416a-2e75-43b1-aed2-ed9b3e4e0217', 'b0000000-0000-4000-8000-000000000002'),
   ('9d2873ec-de2b-4f78-8afc-62a30b56a37d', '4579afcd-ab81-464e-8ae6-9db581c94032'),
+  ('9d2873ec-de2b-4f78-8afc-62a30b56a37d', 'b0000000-0000-4000-8000-000000000002'),
   ('ed50f335-8332-4c3b-b8ed-cdc231dc7096', '188eb846-66bd-47ad-8965-56a6b79545fb'),
+  ('ed50f335-8332-4c3b-b8ed-cdc231dc7096', 'b0000000-0000-4000-8000-000000000003'),
   ('eff974d6-8792-4d40-a891-db9db20ae418', 'bb69ee1c-c500-42ae-b067-500b88267041'),
   ('eff974d6-8792-4d40-a891-db9db20ae418', '2cf69eaa-5b97-4ad5-9ec2-9ffe58c9e7f4'),
+  ('eff974d6-8792-4d40-a891-db9db20ae418', 'b0000000-0000-4000-8000-000000000003'),
+  ('a4f0c7b7-63c4-470f-8379-8907de12c578', 'b0000000-0000-4000-8000-000000000004'),
   ('e2fd9c9c-747c-4493-beba-559c42ca98a5', '240834ed-11f5-4b92-8247-ff9fd0319977'),
+  ('e2fd9c9c-747c-4493-beba-559c42ca98a5', 'b0000000-0000-4000-8000-000000000004'),
   ('9ab8a517-7beb-4326-ac1f-44ae7cc2c04f', '240834ed-11f5-4b92-8247-ff9fd0319977'),
+  ('9ab8a517-7beb-4326-ac1f-44ae7cc2c04f', 'b0000000-0000-4000-8000-000000000004'),
   ('d03d31d0-cabf-49d6-aa57-415142affc2d', 'bca3d2ea-be6b-4ba5-a7b6-384f546cdd4d'),
+  ('d03d31d0-cabf-49d6-aa57-415142affc2d', 'b0000000-0000-4000-8000-000000000005'),
   ('17f5ae0d-1072-4d11-8d1e-cec4229bfefc', 'bca3d2ea-be6b-4ba5-a7b6-384f546cdd4d'),
-  ('a052d4b1-14a0-41b7-97a4-23851cd323ba', '2cf69eaa-5b97-4ad5-9ec2-9ffe58c9e7f4')
+  ('17f5ae0d-1072-4d11-8d1e-cec4229bfefc', 'b0000000-0000-4000-8000-000000000005'),
+  ('5a6a83c5-4b79-42bd-8d76-de4dc2973e99', 'b0000000-0000-4000-8000-000000000006'),
+  ('e9342734-5e8c-4272-90ad-0aa3087c45c5', 'b0000000-0000-4000-8000-000000000006'),
+  ('5a6ea0aa-926d-40ea-bc89-4f2d002d8461', 'b0000000-0000-4000-8000-000000000006'),
+  ('a052d4b1-14a0-41b7-97a4-23851cd323ba', '2cf69eaa-5b97-4ad5-9ec2-9ffe58c9e7f4'),
+  ('a052d4b1-14a0-41b7-97a4-23851cd323ba', 'b0000000-0000-4000-8000-000000000006'),
+  ('e383e3ca-d6a5-4fd6-88c3-21eb6cb6b339', 'b0000000-0000-4000-8000-000000000006')
 on conflict (technique_id, tag_id) do nothing;
 
 commit;

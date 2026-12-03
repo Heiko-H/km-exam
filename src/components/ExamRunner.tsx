@@ -1,22 +1,24 @@
 import { useMemo, useState } from 'react';
-import type { ExamEvent, Examiner, ExamDefinition, Technique } from '../lib/types';
+import type { ExamEvent, Examiner, ExamDefinition, Tag, Technique } from '../lib/types';
 import { candidatesForExam } from '../lib/eventModel';
 import { localize } from '../i18n/localize';
 import { useI18n } from '../i18n/I18nProvider';
 import { CandidateEvaluation } from './CandidateEvaluation';
 import { InfoButton } from './InfoButton';
 import { formatDate } from '../lib/date';
+import { tagTitle } from '../lib/tags';
 
 interface ExamRunnerProps {
   event: ExamEvent;
   exam: ExamDefinition;
   examiner: Examiner;
   techniques: Technique[];
+  tags: Tag[];
   onChange: (event: ExamEvent) => void;
   onEnd: () => void;
 }
 
-export function ExamRunner({ event, exam, examiner, techniques, onChange, onEnd }: ExamRunnerProps) {
+export function ExamRunner({ event, exam, examiner, techniques, tags, onChange, onEnd }: ExamRunnerProps) {
   const { t, language } = useI18n();
   const eligible = useMemo(() => candidatesForExam(event, exam), [event, exam]);
   const [selectedIds, setSelectedIds] = useState<string[]>(() => eligible.map((candidate) => candidate.id));
@@ -25,6 +27,7 @@ export function ExamRunner({ event, exam, examiner, techniques, onChange, onEnd 
   const currentTaskId = tasks[taskIndex];
   const item = techniques.find((technique) => technique.id === currentTaskId);
   const text = item ? localize(item, language) : { title: t('events.missingTechnique'), teaser: '', details: '' };
+  const level = tags.find((tag) => tag.id === exam.level);
   const examNumber = Math.max(1, event.exams.findIndex((eventExam) => eventExam.id === exam.id) + 1);
   const selectedCandidates = eligible.filter((candidate) => selectedIds.includes(candidate.id));
   const visibleCandidates = selectedCandidates;
@@ -41,7 +44,7 @@ export function ExamRunner({ event, exam, examiner, techniques, onChange, onEnd 
             <button className="rounded-md border border-slate-600 px-3 py-2 text-sm text-slate-200" onClick={onEnd} type="button">{t('events.end')}</button>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs text-primary">{event.location} · {formatDate(event.date, language)} · {event.startTime}</p>
-              <h1 className="truncate font-bold text-white">{examNumber}. {exam.name} · {t('events.levelOption', { level: exam.level })}</h1>
+              <h1 className="truncate font-bold text-white">{examNumber}. {exam.name} · {level ? tagTitle(level, language) : exam.level}</h1>
             </div>
             <span className="shrink-0 rounded-full border border-slate-600 px-2.5 py-1 text-xs text-slate-300">{examiner.shortcode}</span>
           </div>

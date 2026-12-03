@@ -31,20 +31,20 @@ isOneToOne: false
       foreignKeyName: "candidate_examiners_examiner_id_fkey"
       columns: ["examiner_id"]
 isOneToOne: false
-      referencedRelation: "examiners"
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
                 },"candidate_levels": {
                   Row: {
-                    "candidate_id": string,"event_id": string,"level": number
+                    "candidate_id": string,"event_id": string,"level": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "candidate_id": string,"event_id": string,"level": number
+                    "candidate_id": string,"event_id": string,"level": string
                   }
                   Update: {
-                    "candidate_id"?: string,"event_id"?: string,"level"?: number
+                    "candidate_id"?: string,"event_id"?: string,"level"?: string
                   }
                   Relationships: [
                     {
@@ -53,6 +53,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "candidates"
       referencedColumns: ["id","event_id"]
+    },{
+      foreignKeyName: "candidate_levels_level_tag_fkey"
+      columns: ["level"]
+isOneToOne: false
+      referencedRelation: "tags"
+      referencedColumns: ["id"]
     }
                   ]
                 },"candidates": {
@@ -99,12 +105,6 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "exams"
       referencedColumns: ["id","event_id"]
-    },{
-      foreignKeyName: "evaluations_examiner_id_fkey"
-      columns: ["examiner_id"]
-isOneToOne: false
-      referencedRelation: "examiners"
-      referencedColumns: ["id"]
     }
                   ]
                 },"exam_event_examiners": {
@@ -129,7 +129,7 @@ isOneToOne: false
       foreignKeyName: "exam_event_examiners_examiner_id_fkey"
       columns: ["examiner_id"]
 isOneToOne: false
-      referencedRelation: "examiners"
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -145,13 +145,7 @@ isOneToOne: false
                     "archived"?: boolean,"created_by"?: string,"details"?: string | null,"exam_date"?: string,"id"?: string,"location"?: string,"modification_date"?: string,"start_time"?: string
                   }
                   Relationships: [
-                    {
-      foreignKeyName: "exam_events_created_by_fkey"
-      columns: ["created_by"]
-isOneToOne: false
-      referencedRelation: "examiners"
-      referencedColumns: ["id"]
-    }
+                    
                   ]
                 },"exam_techniques": {
                   Row: {
@@ -179,30 +173,16 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"examiners": {
-                  Row: {
-                    "country": string,"details": string | null,"email": string,"id": string,"is_admin": boolean,"modification_date": string,"name": string,"shortcode": string,"user_id": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "country": string,"details"?: string | null,"email": string,"id": string,"is_admin"?: boolean,"modification_date": string,"name": string,"shortcode": string,"user_id"?: string | null
-                  }
-                  Update: {
-                    "country"?: string,"details"?: string | null,"email"?: string,"id"?: string,"is_admin"?: boolean,"modification_date"?: string,"name"?: string,"shortcode"?: string,"user_id"?: string | null
-                  }
-                  Relationships: [
-                    
-                  ]
                 },"exams": {
                   Row: {
-                    "event_id": string,"id": string,"kind": string,"level": number,"modification_date": string,"name": string,"random_config": Json | null,"seed_number": number | null
+                    "event_id": string,"id": string,"kind": string,"level": string | null,"modification_date": string,"name": string,"random_config": Json | null,"seed_number": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "event_id": string,"id": string,"kind": string,"level": number,"modification_date": string,"name": string,"random_config"?: Json | null,"seed_number"?: number | null
+                    "event_id": string,"id": string,"kind": string,"level": string | null,"modification_date": string,"name": string,"random_config"?: Json | null,"seed_number"?: number | null
                   }
                   Update: {
-                    "event_id"?: string,"id"?: string,"kind"?: string,"level"?: number,"modification_date"?: string,"name"?: string,"random_config"?: Json | null,"seed_number"?: number | null
+                    "event_id"?: string,"id"?: string,"kind"?: string,"level"?: string | null,"modification_date"?: string,"name"?: string,"random_config"?: Json | null,"seed_number"?: number | null
                   }
                   Relationships: [
                     {
@@ -211,7 +191,81 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "exam_events"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exams_level_tag_fkey"
+      columns: ["level"]
+isOneToOne: false
+      referencedRelation: "tags"
+      referencedColumns: ["id"]
     }
+                  ]
+                },"permissions": {
+                  Row: {
+                    "code": string,"sort": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"sort"?: number
+                  }
+                  Update: {
+                    "code"?: string,"sort"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
+                  Row: {
+                    "country": string,"details": string | null,"email": string,"id": string,"modification_date": string,"name": string,"shortcode": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "country": string,"details"?: string | null,"email": string,"id": string,"modification_date": string,"name": string,"shortcode": string
+                  }
+                  Update: {
+                    "country"?: string,"details"?: string | null,"email"?: string,"id"?: string,"modification_date"?: string,"name"?: string,"shortcode"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"role_permissions": {
+                  Row: {
+                    "permission": string,"role_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "permission": string,"role_id": string
+                  }
+                  Update: {
+                    "permission"?: string,"role_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "role_permissions_permission_fkey"
+      columns: ["permission"]
+isOneToOne: false
+      referencedRelation: "permissions"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "role_permissions_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"roles": {
+                  Row: {
+                    "description": string | null,"id": string,"is_default": boolean,"modification_date": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "description"?: string | null,"id"?: string,"is_default"?: boolean,"modification_date"?: string,"name": string
+                  }
+                  Update: {
+                    "description"?: string | null,"id"?: string,"is_default"?: boolean,"modification_date"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"tag_translations": {
                   Row: {
@@ -235,14 +289,14 @@ isOneToOne: false
                   ]
                 },"tags": {
                   Row: {
-                    "id": string,"modification_date": string,"title": string
+                    "id": string,"is_exam_level": boolean,"is_general_task": boolean,"modification_date": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id": string,"modification_date": string,"title": string
+                    "id": string,"is_exam_level"?: boolean,"is_general_task"?: boolean,"modification_date": string,"title": string
                   }
                   Update: {
-                    "id"?: string,"modification_date"?: string,"title"?: string
+                    "id"?: string,"is_exam_level"?: boolean,"is_general_task"?: boolean,"modification_date"?: string,"title"?: string
                   }
                   Relationships: [
                     
@@ -321,17 +375,69 @@ isOneToOne: false
                   ]
                 },"techniques": {
                   Row: {
-                    "category": string,"details_html": string | null,"id": string,"modification_date": string,"teaser": string | null,"title": string
+                    "details_html": string | null,"id": string,"modification_date": string,"teaser": string | null,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category": string,"details_html"?: string | null,"id": string,"modification_date": string,"teaser"?: string | null,"title": string
+                    "details_html"?: string | null,"id": string,"modification_date": string,"teaser"?: string | null,"title": string
                   }
                   Update: {
-                    "category"?: string,"details_html"?: string | null,"id"?: string,"modification_date"?: string,"teaser"?: string | null,"title"?: string
+                    "details_html"?: string | null,"id"?: string,"modification_date"?: string,"teaser"?: string | null,"title"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"user_permissions": {
+                  Row: {
+                    "permission": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "permission": string,"user_id": string
+                  }
+                  Update: {
+                    "permission"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_permissions_permission_fkey"
+      columns: ["permission"]
+isOneToOne: false
+      referencedRelation: "permissions"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "user_permissions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"user_roles": {
+                  Row: {
+                    "role_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "role_id": string,"user_id": string
+                  }
+                  Update: {
+                    "role_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_roles_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_roles_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 }
           }
@@ -342,11 +448,26 @@ isOneToOne: false
             "can_access_event":
 { Args: { "p_event_id": string }; Returns: boolean
                            },
+"can_read_event":
+{ Args: { "p_event_id": string }; Returns: boolean
+                           },
+"create_profile_for_user":
+{ Args: { "p_email": string,"p_id": string,"p_meta": Json }; Returns: undefined
+                           },
 "current_examiner_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"effective_permissions":
+{ Args: { "p_user_id"?: string }; Returns: (string)[]
+                           },
+"has_permission":
+{ Args: { "p_code": string }; Returns: boolean
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_admin_user":
+{ Args: { "p_user_id": string }; Returns: boolean
                            },
 "save_evaluation":
 { Args: { "payload": Json }; Returns: undefined
@@ -354,7 +475,7 @@ isOneToOne: false
 "save_exam_event":
 { Args: { "payload": Json }; Returns: undefined
                            },
-"unique_examiner_shortcode":
+"unique_profile_shortcode":
 { Args: { "p_name": string }; Returns: string
                            }
           }

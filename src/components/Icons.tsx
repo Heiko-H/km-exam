@@ -30,16 +30,17 @@ export function Icon({ name, className = 'h-5 w-5' }: { name: IconName; classNam
   return <svg aria-hidden="true" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">{paths[name]}</svg>;
 }
 
-export function IconButton({ icon, label, onClick, className = '', disabled = false, type = 'button' }: {
+export function IconButton({ icon, label, onClick, className = '', disabled = false, type = 'button', form }: {
   icon: IconName;
   label: string;
   onClick?: () => void;
   className?: string;
   disabled?: boolean;
   type?: 'button' | 'submit';
+  form?: string;
 }) {
   return (
-    <button aria-label={label} className={`inline-flex h-10 w-10 items-center justify-center rounded-md border border-slate-600 text-slate-200 hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-40 ${className}`} disabled={disabled} onClick={onClick} title={label} type={type}>
+    <button aria-label={label} className={`inline-flex h-10 w-10 items-center justify-center rounded-md border border-slate-600 text-slate-200 hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-40 ${className}`} disabled={disabled} form={form} onClick={onClick} title={label} type={type}>
       <Icon name={icon} />
     </button>
   );

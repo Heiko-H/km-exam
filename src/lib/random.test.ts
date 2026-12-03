@@ -2,37 +2,39 @@ import { describe, expect, it } from 'vitest';
 import { createSeedString, fisherYates, selectExamTechniques, selectTechniques } from './random';
 import type { Level, Technique } from './types';
 
+const level1 = 'b0000000-0000-4000-8000-000000000001';
+const level2 = 'b0000000-0000-4000-8000-000000000002';
 const techniques: Technique[] = [
-  { id: 'a', level: 1, category: 'level-1', tags: [], modification_date: '2026-11-24', title: 'A', text: 'A' },
-  { id: 'b', level: 1, category: 'level-1', tags: [], modification_date: '2026-11-24', title: 'B', text: 'B' },
-  { id: 'c', level: 1, category: 'level-1', tags: [], modification_date: '2026-11-24', title: 'C', text: 'C' },
-  { id: 'd', level: 2, category: 'level-2', tags: [], modification_date: '2026-11-24', title: 'D', text: 'D' },
-  { id: 'e', level: 2, category: 'level-2', tags: [], modification_date: '2026-11-24', title: 'E', text: 'E' },
+  { id: 'a', tags: [level1], modification_date: '2026-11-24', title: 'A' },
+  { id: 'b', tags: [level1], modification_date: '2026-11-24', title: 'B' },
+  { id: 'c', tags: [level1], modification_date: '2026-11-24', title: 'C' },
+  { id: 'd', tags: [level2], modification_date: '2026-11-24', title: 'D' },
+  { id: 'e', tags: [level2], modification_date: '2026-11-24', title: 'E' },
 ];
-const counts: Record<Level, number> = { 1: 2, 2: 1, 3: 0, 4: 0, 5: 0 };
-const seed = { firstName: 'Ada', lastName: 'Lovelace', level: 2 as const, candidateCount: 4, date: '2026-11-13' };
+const counts: Record<Level, number> = { [level1]: 2, [level2]: 1 };
+const seed = { firstName: 'Ada', lastName: 'Lovelace', level: level2, candidateCount: 4, date: '2026-11-13' };
 
 describe('deterministic technique selection', () => {
   it('builds the seed from all required fields', () => {
-    expect(createSeedString(seed)).toBe('Ada|Lovelace|2|4|2026-11-13');
+    expect(createSeedString(seed)).toBe(`Ada|Lovelace|${level2}|4|2026-11-13`);
   });
 
   it('returns the same order for identical input and the requested count per level', async () => {
     const first = await selectTechniques(techniques, counts, seed);
     const second = await selectTechniques(techniques, counts, seed);
-    expect(first.map((item) => item.text)).toEqual(second.map((item) => item.text));
+    expect(first.map((item) => item.title)).toEqual(second.map((item) => item.title));
     expect(first).toHaveLength(3);
-    expect(first.filter((item) => item.level === 1)).toHaveLength(2);
-    expect(first.filter((item) => item.level === 2)).toHaveLength(1);
-    expect(new Set(first.map((item) => item.text)).size).toBe(3);
+    expect(first.filter((item) => item.tags.includes(level1))).toHaveLength(2);
+    expect(first.filter((item) => item.tags.includes(level2))).toHaveLength(1);
+    expect(new Set(first.map((item) => item.title)).size).toBe(3);
   });
 
   it('rejects counts above the available number of techniques', async () => {
-    await expect(selectTechniques(techniques, { ...counts, 1: 4 }, seed)).rejects.toThrow('Stufe 1');
+    await expect(selectTechniques(techniques, { ...counts, [level1]: 4 }, seed)).rejects.toThrow('Prüfungsstufe');
   });
 
   it('selects exam techniques deterministically from location, date, level and sequence', async () => {
-    const inputs = { location: 'Dojo Berlin', date: '2026-12-01', level: 2 as const, sequence: 1 };
+    const inputs = { location: 'Dojo Berlin', date: '2026-12-01', level: level2, sequence: 1 };
     const first = await selectExamTechniques(techniques, counts, inputs);
     const again = await selectExamTechniques(techniques, counts, inputs);
     expect(first.map((item) => item.id)).toEqual(again.map((item) => item.id));

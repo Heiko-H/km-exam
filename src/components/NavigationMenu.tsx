@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 import { LanguageSelect } from './LanguageSelect';
+import { usePermissions } from '../lib/permissions';
 
-export type AppRoute = 'home' | 'exams' | 'techniques' | 'training' | 'refresh-data' | 'profile' | 'random' | 'general';
+export type AppRoute = 'home' | 'exams' | 'techniques' | 'training' | 'profile' | 'users' | 'news' | 'events' | 'random' | 'general';
 
 interface NavigationMenuProps {
   activeRoute: AppRoute;
@@ -13,6 +14,7 @@ interface NavigationMenuProps {
 
 export function NavigationMenu({ activeRoute, onNavigate, onLock, examinerShortcode }: NavigationMenuProps) {
   const { t } = useI18n();
+  const { can } = usePermissions();
   const [open, setOpen] = useState(false);
 
   function navigate(route: AppRoute) {
@@ -48,10 +50,12 @@ export function NavigationMenu({ activeRoute, onNavigate, onLock, examinerShortc
             </header>
             <nav className="flex-1 space-y-1">
               <MenuButton active={activeRoute === 'home'} label={t('nav.home')} onClick={() => navigate('home')} />
-              <MenuButton active={activeRoute === 'exams'} label={t('nav.exams')} onClick={() => navigate('exams')} />
-              <MenuButton active={activeRoute === 'techniques'} label={t('nav.techniques')} onClick={() => navigate('techniques')} />
+              {can('participate_exams') && <MenuButton active={activeRoute === 'exams'} label={t('nav.exams')} onClick={() => navigate('exams')} />}
+              {can('read_techniques') && <MenuButton active={activeRoute === 'techniques'} label={t('nav.techniques')} onClick={() => navigate('techniques')} />}
               <MenuButton active={activeRoute === 'training'} label={t('nav.training')} onClick={() => navigate('training')} />
-              <MenuButton active={activeRoute === 'refresh-data'} label={t('nav.refreshData')} onClick={() => navigate('refresh-data')} />
+              {can('read_news') && <MenuButton active={activeRoute === 'news'} label={t('nav.news')} onClick={() => navigate('news')} />}
+              {can('read_events') && <MenuButton active={activeRoute === 'events'} label={t('nav.events')} onClick={() => navigate('events')} />}
+              {can('edit_users') && <MenuButton active={activeRoute === 'users'} label={t('nav.users')} onClick={() => navigate('users')} />}
             </nav>
             <div className="mt-5 grid grid-cols-2 gap-2 border-t border-slate-700 pt-4">
               <button className="min-h-11 rounded-md border border-slate-600 px-3 text-left font-medium text-slate-200 hover:bg-slate-700" onClick={() => navigate('profile')} type="button">

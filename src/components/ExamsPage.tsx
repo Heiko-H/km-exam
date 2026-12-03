@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { ExamEvent, Examiner, Technique } from '../lib/types';
+import type { ExamEvent, Examiner, Tag, Technique } from '../lib/types';
 import type { AppRoute } from './NavigationMenu';
 import { EventList } from './EventList';
 import { createEmptyEvent } from './EventEditor';
@@ -11,6 +11,7 @@ interface ExamsPageProps {
   events: ExamEvent[];
   examiners: Examiner[];
   techniques: Technique[];
+  tags: Tag[];
   examiner: Examiner;
   onEventsChange: (events: ExamEvent[]) => void;
   onNavigate: (route: AppRoute) => void;
@@ -19,7 +20,7 @@ interface ExamsPageProps {
 
 type View = 'list' | 'event' | 'run' | 'review';
 
-export function ExamsPage({ events, examiners, techniques, examiner, onEventsChange, onNavigate, onLock }: ExamsPageProps) {
+export function ExamsPage({ events, examiners, techniques, tags, examiner, onEventsChange, onNavigate, onLock }: ExamsPageProps) {
   const [view, setView] = useState<View>('list');
   const [draftEvent, setDraftEvent] = useState<ExamEvent | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -71,9 +72,9 @@ export function ExamsPage({ events, examiners, techniques, examiner, onEventsCha
   }
 
   const eventPageEvent = activeEvent ?? draftEvent;
-  if (view === 'event' && eventPageEvent) return <EventPage activeExaminerId={examiner.id} event={eventPageEvent} examiners={examiners} isNew={isNew} onCancel={() => { setDraftEvent(null); setActiveEventId(null); setIsNew(false); setView('list'); }} onChange={updateActiveEvent} onDelete={(eventId) => { onEventsChange(events.filter((item) => item.id !== eventId)); setDraftEvent(null); setActiveEventId(null); setView('list'); }} onLock={onLock} onNavigate={onNavigate} onReview={reviewCandidate} onRun={runExam} onSave={saveEvent} techniques={techniques} />;
-  if (view === 'run' && activeEvent && activeExam) return <ExamRunner event={activeEvent} exam={activeExam} examiner={examiner} onChange={updateActiveEvent} onEnd={() => setView('event')} techniques={techniques} />;
-  if (view === 'review' && activeEvent && activeExam && activeCandidateId) return <ExamReview candidateId={activeCandidateId} event={activeEvent} exam={activeExam} examiner={examiner} examiners={examiners} onBack={() => setView('event')} onChange={updateActiveEvent} onLock={onLock} onNavigate={onNavigate} techniques={techniques} />;
+  if (view === 'event' && eventPageEvent) return <EventPage activeExaminerId={examiner.id} tags={tags} event={eventPageEvent} examiners={examiners} isNew={isNew} onCancel={() => { setDraftEvent(null); setActiveEventId(null); setIsNew(false); setView('list'); }} onChange={updateActiveEvent} onDelete={(eventId) => { onEventsChange(events.filter((item) => item.id !== eventId)); setDraftEvent(null); setActiveEventId(null); setView('list'); }} onLock={onLock} onNavigate={onNavigate} onReview={reviewCandidate} onRun={runExam} onSave={saveEvent} techniques={techniques} />;
+  if (view === 'run' && activeEvent && activeExam) return <ExamRunner event={activeEvent} exam={activeExam} examiner={examiner} onChange={updateActiveEvent} onEnd={() => setView('event')} tags={tags} techniques={techniques} />;
+  if (view === 'review' && activeEvent && activeExam && activeCandidateId) return <ExamReview candidateId={activeCandidateId} event={activeEvent} exam={activeExam} examiner={examiner} examiners={examiners} onBack={() => setView('event')} onChange={updateActiveEvent} onLock={onLock} onNavigate={onNavigate} tags={tags} techniques={techniques} />;
 
-  return <EventList activeExaminerId={examiner.id} events={events} examiners={examiners} onCreate={createEvent} onLock={onLock} onNavigate={onNavigate} onOpen={openEvent} />;
+  return <EventList activeExaminerId={examiner.id} events={events} examiners={examiners} tags={tags} onCreate={createEvent} onLock={onLock} onNavigate={onNavigate} onOpen={openEvent} />;
 }

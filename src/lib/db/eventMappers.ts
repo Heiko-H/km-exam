@@ -1,5 +1,6 @@
 import type { Candidate, ExamDefinition, ExamEvent, ExaminerEvaluation, Level, Ratings } from '../types';
 import { normalizeDate } from './mappers';
+import { legacyLevelId } from '../tags';
 
 export interface SaveEventPayload {
   id: string;
@@ -14,7 +15,7 @@ export interface SaveEventPayload {
   exams: Array<{
     id: string;
     name: string;
-    level: Level;
+    level: Level | null;
     kind: 'general' | 'random';
     seedNumber: number | null;
     randomConfig: Record<Level, number> | null;
@@ -43,10 +44,10 @@ export interface SaveEvaluationPayload {
 export interface EventRows {
   events: Array<{ id: string; location: string; exam_date: string; start_time: string; archived: boolean; details: string | null; created_by: string; modification_date: string }>;
   eventExaminers: Array<{ event_id: string; examiner_id: string }>;
-  exams: Array<{ id: string; event_id: string; name: string; level: number; kind: string; seed_number: number | null; random_config: Record<Level, number> | null; modification_date: string }>;
+  exams: Array<{ id: string; event_id: string; name: string; level: string | null; kind: string; seed_number: number | null; random_config: Record<Level, number> | null; modification_date: string }>;
   examTechniques: Array<{ event_id: string; exam_id: string; technique_id: string; order_index: number }>;
   candidates: Array<{ id: string; event_id: string; name: string; email: string | null; cancelled: boolean; modification_date: string }>;
-  candidateLevels: Array<{ event_id: string; candidate_id: string; level: number }>;
+  candidateLevels: Array<{ event_id: string; candidate_id: string; level: string }>;
   candidateExaminers: Array<{ event_id: string; candidate_id: string; examiner_id: string }>;
   evaluations: Array<{ event_id: string; exam_id: string; candidate_id: string; examiner_id: string; passed: boolean | null; general_note: string | null; modification_date: string }>;
   taskEvaluations: Array<{
@@ -77,10 +78,10 @@ export function eventToPayload(event: ExamEvent): SaveEventPayload {
     exams: event.exams.map((exam) => ({
       id: exam.id,
       name: exam.name,
-      level: exam.level,
+      level: exam.level ? legacyLevelId(exam.level) : null,
       kind: exam.kind,
       seedNumber: exam.seedNumber ?? null,
-      randomConfig: exam.randomConfig ?? null,
+      randomConfig: exam.randomConfig ? Object.fromEntries(Object.entries(exam.randomConfig).map(([level, count]) => [legacyLevelId(level), count])) : null,
       techniqueIds: [...exam.techniqueIds],
       modification_date: normalizeDate(exam.modification_date || event.modification_date),
     })),
@@ -89,7 +90,7 @@ export function eventToPayload(event: ExamEvent): SaveEventPayload {
       name: candidate.name,
       email: candidate.email,
       cancelled: candidate.cancelled,
-      levels: [...candidate.levels],
+      levels: candidate.levels.map(legacyLevelId),
       examinerIds: candidateExaminers(candidate),
       modification_date: modificationDate,
     })),
@@ -110,14 +111,14 @@ export function rowsToEvents(rows: EventRows): ExamEvent[] {
     const exams: ExamDefinition[] = rows.exams.filter((exam) => exam.event_id === event.id).map((exam) => ({
       id: exam.id,
       name: exam.name,
-      level: exam.level as Level,
+      level: exam.level ? legacyLevelId(exam.level) : '',
       kind: exam.kind === 'random' ? 'random' : 'general',
       techniqueIds: rows.examTechniques
         .filter((link) => link.exam_id === exam.id)
         .sort((left, right) => left.order_index - right.order_index)
         .map((link) => link.technique_id),
       ...(exam.seed_number !== null ? { seedNumber: exam.seed_number } : {}),
-      ...(exam.random_config ? { randomConfig: exam.random_config } : {}),
+      ...(exam.random_config ? { randomConfig: Object.fromEntries(Object.entries(exam.random_config).map(([level, count]) => [legacyLevelId(level), count])) } : {}),
       modification_date: normalizeDate(exam.modification_date),
     }));
 
@@ -126,7 +127,7 @@ export function rowsToEvents(rows: EventRows): ExamEvent[] {
       name: candidate.name,
       email: candidate.email ?? '',
       cancelled: candidate.cancelled,
-      levels: rows.candidateLevels.filter((level) => level.candidate_id === candidate.id).map((level) => level.level as Level).sort(),
+      levels: rows.candidateLevels.filter((level) => level.candidate_id === candidate.id).map((level) => legacyLevelId(level.level as string)),
       examinerIds: rows.candidateExaminers.filter((link) => link.candidate_id === candidate.id).map((link) => link.examiner_id),
     }));
 

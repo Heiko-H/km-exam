@@ -35,7 +35,7 @@ export function CandidateEvaluation({ event, exam, candidate, examiner, techniqu
   const evaluation = event.results[exam.id]?.[candidate.id]?.[examiner.id] ?? emptyEvaluation();
   const localized = (id: string) => {
     const technique = techniques.find((item) => item.id === id);
-    return technique ? localize(technique, language) : { title: t('events.missingTechnique'), text: t('events.missingTechnique') };
+    return technique ? localize(technique, language) : { title: t('events.missingTechnique') };
   };
 
   function saveEvaluation(next: typeof evaluation) {

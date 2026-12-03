@@ -1,12 +1,15 @@
-import type { ExamEvent, Examiner, ExaminerEvaluation, Tag, Technique } from '../types';
+import type { ExamEvent, ExaminerEvaluation, Profile, Tag, Technique } from '../types';
+import { removeTagFromEvents, removeTagFromTechniques, removeTechniqueFromEvents } from '../tags';
 
 export type PendingOp =
   | { kind: 'saveEvent'; event: ExamEvent }
   | { kind: 'deleteEvent'; id: string }
+  | { kind: 'deleteTechnique'; id: string }
+  | { kind: 'deleteTag'; id: string }
   | { kind: 'saveEvaluation'; eventId: string; examId: string; candidateId: string; evaluation: ExaminerEvaluation; modification_date: string }
   | { kind: 'saveTechnique'; item: Technique }
   | { kind: 'saveTag'; tag: Tag }
-  | { kind: 'saveExaminer'; examiner: Examiner };
+  | { kind: 'saveProfile'; profile: Profile };
 
 export type OpExecutor = (op: PendingOp) => Promise<void>;
 
@@ -16,10 +19,12 @@ function opKey(op: PendingOp): string {
   switch (op.kind) {
     case 'saveEvent': return `event:${op.event.id}`;
     case 'deleteEvent': return `event:${op.id}`;
+    case 'deleteTechnique': return `technique:${op.id}`;
+    case 'deleteTag': return `tag:${op.id}`;
     case 'saveEvaluation': return `evaluation:${op.examId}:${op.candidateId}`;
     case 'saveTechnique': return `technique:${op.item.id}`;
     case 'saveTag': return `tag:${op.tag.id}`;
-    case 'saveExaminer': return `examiner:${op.examiner.id}`;
+    case 'saveProfile': return `profile:${op.profile.id}`;
   }
 }
 
@@ -43,6 +48,25 @@ export function enqueue(queue: PendingOp[], ops: PendingOp[]): PendingOp[] {
     const key = opKey(op);
     next = next.filter((existing) => opKey(existing) !== key);
     if (op.kind === 'deleteEvent') next = next.filter((existing) => existing.kind !== 'saveEvaluation' || existing.eventId !== op.id);
+    if (op.kind === 'deleteTechnique') {
+      next = next.flatMap<PendingOp>((existing): PendingOp[] => {
+        if (existing.kind === 'saveTechnique' && existing.item.id === op.id) return [];
+        if (existing.kind === 'saveEvent') return [{ ...existing, event: removeTechniqueFromEvents([existing.event], op.id)[0] }];
+        if (existing.kind === 'saveEvaluation') {
+          const tasks = { ...existing.evaluation.tasks };
+          delete tasks[op.id];
+          return [{ ...existing, evaluation: { ...existing.evaluation, tasks } }];
+        }
+        return [existing];
+      });
+    }
+    if (op.kind === 'deleteTag') {
+      next = next.flatMap<PendingOp>((existing): PendingOp[] => {
+        if (existing.kind === 'saveTechnique') return [{ ...existing, item: removeTagFromTechniques([existing.item], op.id)[0] }];
+        if (existing.kind === 'saveEvent') return [{ ...existing, event: removeTagFromEvents([existing.event], op.id)[0] }];
+        return [existing];
+      });
+    }
     next.push(op);
   }
   return next;
@@ -100,6 +124,7 @@ export function mergePulledEvents(local: ExamEvent[], server: ExamEvent[], queue
     if (op.kind === 'saveEvent') return [op.event.id];
     if (op.kind === 'saveEvaluation') return [op.eventId];
     if (op.kind === 'deleteEvent') return [op.id];
+    if (op.kind === 'deleteTechnique' || op.kind === 'deleteTag') return local.map((event) => event.id);
     return [];
   }));
   const deleted = new Set(queue.flatMap((op) => op.kind === 'deleteEvent' ? [op.id] : []));

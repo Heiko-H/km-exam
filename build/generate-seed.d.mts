@@ -1,10 +1,8 @@
 export interface SeedData {
   techniques?: Array<{
     id: string;
-    category: string;
     title: string;
     teaser?: string | null;
-    text?: string | null;
     details?: string | null;
     modification_date: string;
     tags?: string[];
@@ -12,7 +10,6 @@ export interface SeedData {
       title?: string;
       teaser?: string;
       details?: string;
-      text?: string;
     }>;
   }>;
   tags?: Array<{
@@ -23,6 +20,8 @@ export interface SeedData {
   }>;
 }
 
+export const PERMISSIONS: readonly string[];
+export const DEFAULT_ROLE_ID: string;
 export function sqlLiteral(value: string | number | boolean | null | undefined): string;
 export function generateSeedSql(data: SeedData): string;
 export function writeSeed(): void;

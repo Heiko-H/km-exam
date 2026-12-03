@@ -1,10 +1,5 @@
-import type { Category, Level, Technique } from './types';
-
-export function levelOf(technique: { level?: Level; category?: Category }): Level | undefined {
-  if (technique.level) return technique.level;
-  const match = (technique.category as Category | undefined)?.match(/^level-([1-5])$/);
-  return match ? Number(match[1]) as Level : undefined;
-}
+import type { Level, Technique } from './types';
+import { hasLevel } from './tags';
 
 export interface SeedInputs {
   firstName: string;
@@ -51,23 +46,26 @@ export async function selectTechniques(
   techniques: readonly Technique[],
   counts: Record<Level, number>,
   inputs: SeedInputs,
+  levelIds: readonly Level[] = Object.keys(counts),
 ): Promise<Technique[]> {
-  return selectTechniquesFromSeed(techniques, counts, createSeedString(inputs));
+  return selectTechniquesFromSeed(techniques, counts, createSeedString(inputs), levelIds);
 }
 
 export async function selectExamTechniques(
   techniques: readonly Technique[],
   counts: Record<Level, number>,
   inputs: EventSeedInputs,
+  levelIds: readonly Level[] = Object.keys(counts),
 ): Promise<Technique[]> {
   const seed = [inputs.location.trim(), inputs.date, inputs.level, inputs.sequence].join('|');
-  return selectTechniquesFromSeed(techniques, counts, seed);
+  return selectTechniquesFromSeed(techniques, counts, seed, levelIds);
 }
 
 async function selectTechniquesFromSeed(
   techniques: readonly Technique[],
   counts: Record<Level, number>,
   seedText: string,
+  levelIds: readonly Level[],
 ): Promise<Technique[]> {
   const seed = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seedText));
   const seedView = new DataView(seed);
@@ -78,11 +76,11 @@ async function selectTechniquesFromSeed(
   const random = createRandomGenerator(words);
   const selected: Technique[] = [];
 
-  for (const level of [1, 2, 3, 4, 5] as const) {
-    const available = techniques.filter((technique) => levelOf(technique) === level);
-    const count = counts[level];
+  for (const level of levelIds) {
+    const available = techniques.filter((technique) => hasLevel(technique, level));
+    const count = counts[level] ?? 0;
     if (!Number.isInteger(count) || count < 0 || count > available.length) {
-      throw new Error(`Für Stufe ${level} ist eine ungültige Technikanzahl ausgewählt.`);
+      throw new Error(`Für Prüfungsstufe ${level} ist eine ungültige Technikanzahl ausgewählt.`);
     }
     if (count > 0) selected.push(...fisherYates(available, random).slice(0, count));
   }

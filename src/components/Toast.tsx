@@ -18,14 +18,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
-    const timeout = window.setTimeout(() => setToast(null), 2500);
+    const timeout = window.setTimeout(() => setToast(null), 4500);
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
   return (
     <ToastContext.Provider value={showToast}>
       {children}
-      {toast && <div aria-atomic="true" aria-live="polite" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-slate-600 bg-panel px-4 py-3 text-center text-sm font-medium text-white shadow-xl print:hidden" role="status">{toast.message}</div>}
+      {toast && <div aria-atomic="true" aria-live="polite" className="fixed bottom-4 left-1/2 z-50 w-max max-w-[min(90vw,36rem)] -translate-x-1/2 rounded-xl border border-primary/70 bg-panel px-6 py-4 text-center text-base font-semibold leading-relaxed text-white shadow-2xl print:hidden" role="status">{toast.message}</div>}
     </ToastContext.Provider>
   );
 }

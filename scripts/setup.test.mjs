@@ -88,12 +88,34 @@ describe('step planning', () => {
 
 describe('setup steps', () => {
   it('never invites users or sends e-mails – users are managed in Supabase Auth', () => {
-    expect(createSteps().map((step) => step.name)).toEqual(['env-check', 'auth-config', 'link', 'seed', 'push', 'types', 'admins']);
+    expect(createSteps().map((step) => step.name)).toEqual(['env-check', 'auth-config', 'link', 'seed', 'push', 'functions', 'types', 'admins']);
   });
 
+  function fakeClient(profiles, adminIds) {
+    const upserts = [];
+    const client = {
+      upserts,
+      from(table) {
+        if (table === 'profiles') return { select: async () => ({ data: profiles, error: null }) };
+        return {
+          select: () => ({ eq: async () => ({ data: adminIds.map((user_id) => ({ user_id })), error: null }) }),
+          upsert: async (row) => { upserts.push(row); return { error: null }; },
+          delete: () => { throw new Error('must never revoke'); },
+        };
+      },
+    };
+    return client;
+  }
+
   it('reports admin e-mails without a Supabase user instead of creating one', async () => {
-    const client = { from: () => ({ select: async () => ({ data: [{ id: 'x1', email: 'admin@example.com', is_admin: false }], error: null }) }) };
+    const client = fakeClient([{ id: 'x1', email: 'admin@example.com' }], []);
     await expect(syncAdmins({ ADMIN_EMAILS: 'unknown@example.com' }, { client, log: () => {} })).rejects.toThrow(/ohne Supabase-User/);
+  });
+
+  it('only grants is_admin to ADMIN_EMAILS and never revokes it from others', async () => {
+    const client = fakeClient([{ id: 'x1', email: 'Admin@example.com' }, { id: 'x2', email: 'other@example.com' }], ['x2']);
+    expect(await syncAdmins({ ADMIN_EMAILS: 'admin@example.com' }, { client, log: () => {} })).toBe(1);
+    expect(client.upserts).toEqual([{ user_id: 'x1', permission: 'is_admin' }]);
   });
 });
 

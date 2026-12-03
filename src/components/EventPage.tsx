@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { Candidate, ExamDefinition, ExamEvent, Examiner, Level, Technique } from '../lib/types';
+import type { Candidate, ExamDefinition, ExamEvent, Examiner, Level, Tag, Technique } from '../lib/types';
 import { candidateExaminerIds as getCandidateExaminerIds, candidateOutcome, candidatesForExam } from '../lib/eventModel';
 import { selectExamTechniques } from '../lib/random';
 import { localize } from '../i18n/localize';
@@ -17,9 +17,10 @@ import { Switch } from './Switch';
 import { ExamPreview } from './ExamPreview';
 import { useToast } from './Toast';
 import { ExaminerPicker } from './ExaminerPicker';
+import { usePermissions } from '../lib/permissions';
+import { examLevelTags, hasLevel, isGeneralTask, sortLevels, tagTitle } from '../lib/tags';
 
-const newCounts = (): Record<Level, number> => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
-const levels: Level[] = [1, 2, 3, 4, 5];
+const newCounts = (levels: readonly Level[]): Record<Level, number> => Object.fromEntries(levels.map((level) => [level, 0]));
 
 type ConfirmAction =
   | { kind: 'deleteCandidate'; candidateId: string }
@@ -31,6 +32,7 @@ interface EventPageProps {
   isNew: boolean;
   examiners: Examiner[];
   techniques: Technique[];
+  tags: Tag[];
   activeExaminerId: string;
   onNavigate: (route: AppRoute) => void;
   onLock: () => void;
@@ -42,11 +44,13 @@ interface EventPageProps {
   onReview: (event: ExamEvent, examId: string, candidateId: string) => void;
 }
 
-export function EventPage({ event: initialEvent, isNew, examiners, techniques, activeExaminerId, onNavigate, onLock, onSave, onChange, onCancel, onDelete, onRun, onReview }: EventPageProps) {
+export function EventPage({ event: initialEvent, isNew, examiners, techniques, tags, activeExaminerId, onNavigate, onLock, onSave, onChange, onCancel, onDelete, onRun, onReview }: EventPageProps) {
   const { t, language } = useI18n();
   const showToast = useToast();
   const [event, setEvent] = useState(initialEvent);
   const [eventBaseline, setEventBaseline] = useState(initialEvent);
+  const levelTags = examLevelTags(tags, language);
+  const levels = levelTags.map((tag) => tag.id);
   const [editMode, setEditMode] = useState<'none' | 'event' | 'candidate' | 'exam'>(isNew ? 'event' : 'none');
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const [candidateName, setCandidateName] = useState('');
@@ -55,23 +59,28 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
   const [candidateExaminerIds, setCandidateExaminerIds] = useState<string[]>([activeExaminerId]);
   const [examId, setExamId] = useState<string | null>(null);
   const [examName, setExamName] = useState('');
-  const [examLevel, setExamLevel] = useState<Level>(1);
+  const [examLevel, setExamLevel] = useState<Level>(() => levels[0] ?? '');
   const [examKind, setExamKind] = useState<'general' | 'random'>('general');
   const [selectedTechniqueIds, setSelectedTechniqueIds] = useState<string[]>([]);
-  const [randomCounts, setRandomCounts] = useState<Record<Level, number>>(newCounts);
+  const [randomCounts, setRandomCounts] = useState<Record<Level, number>>(() => newCounts(levels));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [error, setError] = useState('');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [previewExamId, setPreviewExamId] = useState<string | null>(null);
   const [candidatesExamId, setCandidatesExamId] = useState<string | null>(null);
-  const canEdit = event.createdBy === activeExaminerId || event.examinerIds.includes(activeExaminerId);
+  const { can } = usePermissions();
+  const canEdit = can('participate_exams') && (event.createdBy === activeExaminerId || event.examinerIds.includes(activeExaminerId));
 
   const sortedCandidates = useMemo(() => [...event.candidates].sort((a, b) => a.name.localeCompare(b.name, language)), [event.candidates, language]);
   const selectedExam = event.exams.find((item) => item.id === examId);
   const previewExam = event.exams.find((item) => item.id === previewExamId);
   const candidatesExam = event.exams.find((item) => item.id === candidatesExamId);
   const linkedExaminers = event.examinerIds.map((id) => examiners.find((item) => item.id === id)).filter((item): item is Examiner => Boolean(item));
+  const levelName = (id: Level) => {
+    const tag = tags.find((item) => item.id === id);
+    return tag ? tagTitle(tag, language) : id;
+  };
 
   function setEventDraft(patch: Partial<ExamEvent>) {
     setEvent((current) => ({ ...current, ...patch, modification_date: new Date().toISOString() }));
@@ -124,7 +133,7 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
       id: candidateId ?? crypto.randomUUID(),
       name: candidateName.trim(),
       email: candidateEmail.trim(),
-      levels: [...candidateLevels].sort((a, b) => a - b),
+      levels: sortLevels(candidateLevels, tags, language),
       examinerIds: [...candidateExaminerIds],
       cancelled: event.candidates.find((item) => item.id === candidateId)?.cancelled ?? false,
     };
@@ -137,10 +146,10 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
     if (editMode !== 'none') return;
     setExamId(exam?.id ?? null);
     setExamName(exam?.name ?? '');
-    setExamLevel(exam?.level ?? 1);
+    setExamLevel(exam?.level ?? levels[0] ?? '');
     setExamKind(exam?.kind ?? kind);
     setSelectedTechniqueIds(exam?.techniqueIds ?? []);
-    setRandomCounts(exam?.randomConfig ?? newCounts());
+    setRandomCounts(exam?.randomConfig ?? newCounts(levels));
     setError('');
     setEditMode('exam');
   }
@@ -157,12 +166,12 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
       setError(t('events.locationDateRequired'));
       return;
     }
-    const selected = await selectExamTechniques(techniques.filter((item) => item.category !== 'general'), randomCounts, {
+    const selected = await selectExamTechniques(techniques.filter((item) => !isGeneralTask(item, tags)), randomCounts, {
       location: event.location,
       date: event.date,
       level: examLevel,
       sequence: selectedExam?.seedNumber ?? event.exams.length + 1,
-    });
+    }, levels);
     const generatedIds = selected.map((item) => item.id);
     setSelectedTechniqueIds((current) => [...generatedIds, ...current.filter((id) => !generatedIds.includes(id))]);
     setError('');
@@ -171,6 +180,10 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
   function saveExam() {
     if (!examName.trim()) {
       setError(t('events.examNameRequired'));
+      return;
+    }
+    if (!levels.length || !levels.includes(examLevel)) {
+      setError(t('tech.noExamLevelTags'));
       return;
     }
     const saved: ExamDefinition = {
@@ -286,7 +299,7 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
                 <span className={`min-w-32 flex-1 font-medium text-white ${candidate.cancelled ? 'line-through' : ''}`}>{candidate.name}</span>
                 {outcome && <span aria-label={outcomeLabel} className={`text-sm ${outcome === 'passed' ? 'text-emerald-400/80' : 'text-red-400/80'}`} role="img" title={outcomeLabel}>{outcome === 'passed' ? '✓' : '✗'}</span>}
                 <span className="text-xs text-slate-400">{candidate.email || '—'}</span>
-                <span className="flex gap-1">{candidate.levels.map((item) => <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary" key={item}>{item}</span>)}</span>
+                <span className="flex gap-1">{candidate.levels.map((item) => <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary" key={item}>{levelName(item)}</span>)}</span>
                 <span className="flex flex-wrap gap-1">{assignedExaminers.length ? assignedExaminers.map((item) => <span className="rounded-full border border-slate-600 px-2 py-1 text-xs text-slate-300" key={item.id} title={item.name}>{item.shortcode}</span>) : <span className="rounded-full border border-slate-600 px-2 py-1 text-xs text-slate-300">—</span>}</span>
                 <div className="flex items-center gap-1">
                   <IconButton disabled={!canEdit || editMode !== 'none'} icon="send" label={t('events.openResultsFor', { name: candidate.name })} onClick={() => openCandidateResults(candidate)} />
@@ -304,8 +317,8 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-white">{t('events.exams')}</h2>
             <div className="flex gap-2">
-              <button className="inline-flex min-h-10 items-center gap-2 rounded-md border border-primary px-3 text-sm text-primary disabled:opacity-40" disabled={editingDisabled || isNew} onClick={() => openExamEditor(undefined, 'general')} type="button"><span aria-hidden="true">＋</span>{t('events.newExam')}</button>
-              <button className="inline-flex min-h-10 items-center gap-2 rounded-md border border-primary px-3 text-sm text-primary disabled:opacity-40" disabled={editingDisabled || isNew} onClick={() => openExamEditor(undefined, 'random')} type="button"><span aria-hidden="true">＋</span>{t('events.newRandomExam')}</button>
+              <IconButton disabled={editingDisabled || isNew} icon="plus" label={t('events.newExam')} onClick={() => openExamEditor(undefined, 'general')} />
+              {can('experimental_features') && <button className="inline-flex min-h-10 items-center gap-2 rounded-md border border-slate-600 px-3 text-sm text-slate-200 hover:bg-slate-700 disabled:opacity-40" disabled={editingDisabled || isNew} onClick={() => openExamEditor(undefined, 'random')} type="button"><span aria-hidden="true">＋</span>{t('events.newRandomExam')}</button>}
             </div>
           </div>
           {event.exams.length === 0 ? <p className="rounded-lg border border-slate-700 p-4 text-sm text-slate-400">{t('events.noExams')}</p> : <div className="space-y-3">
@@ -313,7 +326,7 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
               const eligible = candidatesForExam(event, exam);
               return <article className="rounded-lg border border-slate-700 bg-app/30 p-3 sm:p-4" key={exam.id}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="min-w-0 flex-1"><h3 className="truncate font-semibold text-white">{exam.name}</h3><div className="mt-1 flex flex-wrap gap-1.5 text-xs"><span className="rounded-full border border-primary/40 px-2 py-0.5 text-primary">{t('events.levelOption', { level: exam.level })}</span><span className="rounded-full border border-slate-600 px-2 py-0.5 text-slate-300">{t(exam.kind === 'random' ? 'events.randomType' : 'events.generalType')}</span><span className="text-slate-400">{exam.techniqueIds.length} {t('events.techniqueCount')}</span><span className="text-slate-400">{t('events.candidateCount', { count: eligible.length })}</span></div></div>
+                  <div className="min-w-0 flex-1"><h3 className="truncate font-semibold text-white">{exam.name}</h3><div className="mt-1 flex flex-wrap gap-1.5 text-xs"><span className="rounded-full border border-primary/40 px-2 py-0.5 text-primary">{levelName(exam.level)}</span><span className="rounded-full border border-slate-600 px-2 py-0.5 text-slate-300">{t(exam.kind === 'random' ? 'events.randomType' : 'events.generalType')}</span><span className="text-slate-400">{exam.techniqueIds.length} {t('events.techniqueCount')}</span><span className="text-slate-400">{t('events.candidateCount', { count: eligible.length })}</span></div></div>
                   <IconButton icon="user" label={t('events.showCandidates')} onClick={() => setCandidatesExamId(exam.id)} />
                   <IconButton icon="eye" label={t('events.viewExam')} onClick={() => setPreviewExamId(exam.id)} />
                   <IconButton disabled={!canEdit || editMode !== 'none'} icon="play" label={t('events.run')} onClick={() => onRun(event, exam.id)} className="border-primary bg-primary text-white hover:bg-primary-hover" />
@@ -326,7 +339,7 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
         </section>
       </main>
 
-      {previewExam && <ExamPreview date={event.date} exam={previewExam} onClose={() => setPreviewExamId(null)} startTime={event.startTime} techniques={techniques} />}
+      {previewExam && <ExamPreview date={event.date} exam={previewExam} onClose={() => setPreviewExamId(null)} startTime={event.startTime} tags={tags} techniques={techniques} />}
 
       {candidatesExam && <Modal onClose={() => setCandidatesExamId(null)} title={`${candidatesExam.name} · ${t('events.candidates')}`}>
         {candidatesForExam(event, candidatesExam).length > 0 ? <ul className="list-disc space-y-2 pl-5">{candidatesForExam(event, candidatesExam).map((candidate) => <li key={candidate.id}>{candidate.name}</li>)}</ul> : <p className="text-sm text-slate-400">{t('events.noCandidates')}</p>}
@@ -338,10 +351,11 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
             <label className="text-sm text-slate-300">{t('events.candidateName')}<input autoFocus className="mt-1.5 min-h-11 w-full rounded-md border border-slate-600 bg-field px-3 text-white" onChange={(e) => setCandidateName(e.target.value)} value={candidateName} /></label>
             <label className="text-sm text-slate-300">{t('events.candidateEmail')}<input className="mt-1.5 min-h-11 w-full rounded-md border border-slate-600 bg-field px-3 text-white" onChange={(e) => setCandidateEmail(e.target.value)} type="email" value={candidateEmail} /></label>
           </div>
-          <fieldset><legend className="mb-2 text-sm text-slate-300">{t('events.candidateLevels')}</legend><div className="flex flex-wrap gap-2">{levels.map((item) => {
+          <fieldset><legend className="mb-2 text-sm text-slate-300">{t('events.candidateLevels')}</legend><div className="flex flex-wrap gap-2">{levelTags.map((tag) => {
+            const item = tag.id;
             const selected = candidateLevels.includes(item);
-            return <button aria-pressed={selected} className={`min-h-10 rounded-md border px-4 ${selected ? 'border-primary bg-primary/15 text-primary' : 'border-slate-600 text-slate-300'}`} key={item} onClick={() => setCandidateLevels((previous) => selected ? previous.filter((level) => level !== item) : [...previous, item])} type="button">{item}</button>;
-          })}</div></fieldset>
+            return <button aria-pressed={selected} className={`min-h-10 rounded-md border px-4 ${selected ? 'border-primary bg-primary/15 text-primary' : 'border-slate-600 text-slate-300'}`} key={item} onClick={() => setCandidateLevels((previous) => selected ? previous.filter((level) => level !== item) : [...previous, item])} type="button">{tagTitle(tag, language)}</button>;
+          })}</div>{!levels.length && <p className="mt-2 text-sm text-amber-200">{t('tech.noExamLevelTags')}</p>}</fieldset>
           <fieldset><legend className="mb-2 text-sm text-slate-300">{t('events.assignedExaminer')}</legend><div className="flex flex-wrap gap-2">{linkedExaminers.map((item) => {
             const selected = candidateExaminerIds.includes(item.id);
             return <button aria-pressed={selected} className={`min-h-10 rounded-full border px-3 text-sm ${selected ? 'border-primary bg-primary/15 text-primary' : 'border-slate-600 text-slate-300'}`} key={item.id} onClick={() => setCandidateExaminerIds((previous) => selected ? previous.filter((id) => id !== item.id) : [...previous, item.id])} title={item.name} type="button">{item.shortcode}</button>;
@@ -349,14 +363,14 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
         </div>
       </Modal>}
 
-      {examForm && <Modal actions={<><IconButton icon="close" label={t('events.cancel')} onClick={closeExamEditor} /><IconButton className="border-primary bg-primary text-white hover:bg-primary-hover" icon="save" label={t('events.save')} onClick={saveExam} /></>} onClose={closeExamEditor} size="large" title={selectedExam ? t('events.editExam') : t(examKind === 'random' ? 'events.newRandomExam' : 'events.newExam')}>
+      {examForm && <Modal actions={<><IconButton icon="close" label={t('events.cancel')} onClick={closeExamEditor} /><IconButton className="border-primary bg-primary text-white hover:bg-primary-hover" disabled={!levels.length} icon="save" label={t('events.save')} onClick={saveExam} /></>} onClose={closeExamEditor} size="large" title={selectedExam ? t('events.editExam') : t(examKind === 'random' ? 'events.newRandomExam' : 'events.newExam')}>
         <div className="space-y-4">
           {error && <p className="rounded-md border border-red-800 bg-red-950/30 p-3 text-sm text-red-200">{error}</p>}
           <label className="block text-sm text-slate-300">{t('events.examName')}<input autoFocus className="mt-1.5 min-h-11 w-full rounded-md border border-slate-600 bg-field px-3 text-white" onChange={(e) => setExamName(e.target.value)} value={examName} /></label>
-          <fieldset><legend className="mb-2 text-sm text-slate-300">{t('events.examLevel')}</legend><div className="flex flex-wrap gap-2">{levels.map((item) => <button aria-pressed={examLevel === item} className={`min-h-10 rounded-md border px-4 ${examLevel === item ? 'border-primary bg-primary/15 text-primary' : 'border-slate-600 text-slate-300'}`} key={item} onClick={() => setExamLevel(item)} type="button">{item}</button>)}</div></fieldset>
+          <fieldset><legend className="mb-2 text-sm text-slate-300">{t('events.examLevel')}</legend><div className="flex flex-wrap gap-2">{levelTags.map((tag) => <button aria-pressed={examLevel === tag.id} className={`min-h-10 rounded-md border px-4 ${examLevel === tag.id ? 'border-primary bg-primary/15 text-primary' : 'border-slate-600 text-slate-300'}`} key={tag.id} onClick={() => setExamLevel(tag.id)} type="button">{tagTitle(tag, language)}</button>)}</div>{!levels.length && <p className="mt-2 text-sm text-amber-200">{t('tech.noExamLevelTags')}</p>}</fieldset>
           {examKind === 'random' && !selectedExam && <div className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{levels.map((item) => <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-700 p-2" key={item}><span className="text-sm text-slate-300">{t('events.levelOption', { level: item })}</span><Stepper label={t('events.levelOption', { level: item })} max={techniques.filter((technique) => technique.category === `level-${item}`).length} onChange={(value) => setRandomCounts((current) => ({ ...current, [item]: value }))} value={Math.min(randomCounts[item], techniques.filter((technique) => technique.category === `level-${item}`).length)} /></div>)}</div>
-              <button className="rounded-md border border-primary px-3 py-2 text-sm font-medium text-primary" onClick={() => void generateRandomSelection()} type="button">{t('events.generateRandom')}</button>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{levelTags.map((tag) => <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-700 p-2" key={tag.id}><span className="text-sm text-slate-300">{tagTitle(tag, language)}</span><Stepper label={tagTitle(tag, language)} max={techniques.filter((technique) => hasLevel(technique, tag.id)).length} onChange={(value) => setRandomCounts((current) => ({ ...current, [tag.id]: value }))} value={Math.min(randomCounts[tag.id] ?? 0, techniques.filter((technique) => hasLevel(technique, tag.id)).length)} /></div>)}</div>
+              <button className="rounded-md border border-slate-600 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700" onClick={() => void generateRandomSelection()} type="button">{t('events.generateRandom')}</button>
           </div>}
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium text-white">{t('events.selectedTechniques')}</h3><button className="inline-flex min-h-9 items-center gap-2 rounded-md border border-slate-600 px-3 text-sm text-slate-200" onClick={() => setPickerOpen(true)} type="button"><span aria-hidden="true">＋</span>{t('events.addTechniques')}</button></div>
           {selectedTechniqueIds.length === 0 ? <p className="rounded-lg border border-slate-700 p-3 text-sm text-slate-400">{t('events.noTechniques')}</p> : <ol className="space-y-1.5">{selectedTechniqueIds.map((id, index) => {
@@ -372,7 +386,7 @@ export function EventPage({ event: initialEvent, isNew, examiners, techniques, a
         </div>
       </Modal>}
 
-      {pickerOpen && <TechniquePicker onApply={setSelectedTechniqueIds} onClose={() => setPickerOpen(false)} selectedIds={selectedTechniqueIds} techniques={techniques} />}
+      {pickerOpen && <TechniquePicker tags={tags} onApply={setSelectedTechniqueIds} onClose={() => setPickerOpen(false)} selectedIds={selectedTechniqueIds} techniques={techniques} />}
 
       {confirmAction && <ConfirmModal cancelLabel={t('events.cancel')} confirmLabel={t('events.confirmAction')} message={confirmMessage(confirmAction, t)} onCancel={() => setConfirmAction(null)} onConfirm={confirmPendingAction} title={t('events.confirmTitle')} />}
     </>

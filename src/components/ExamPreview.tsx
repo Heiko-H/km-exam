@@ -1,29 +1,32 @@
 import { useState } from 'react';
-import type { ExamDefinition, Technique } from '../lib/types';
+import type { ExamDefinition, Tag, Technique } from '../lib/types';
 import { localize } from '../i18n/localize';
 import { useI18n } from '../i18n/I18nProvider';
 import { IconButton } from './Icons';
 import { Modal } from './Modal';
 import { RichText } from './RichText';
+import { tagTitle } from '../lib/tags';
 
 interface ExamPreviewProps {
   exam: ExamDefinition;
   techniques: Technique[];
+  tags: Tag[];
   date: string;
   startTime: string;
   onClose: () => void;
 }
 
-export function ExamPreview({ exam, techniques, date, startTime, onClose }: ExamPreviewProps) {
+export function ExamPreview({ exam, techniques, tags, date, startTime, onClose }: ExamPreviewProps) {
   const { t, language } = useI18n();
   const [selectedTechnique, setSelectedTechnique] = useState<Technique | null>(null);
+  const level = tags.find((tag) => tag.id === exam.level);
 
   return (
     <>
       <Modal onClose={onClose} title={exam.name}>
         <div className="space-y-4">
           <dl className="grid gap-3 rounded-lg border border-slate-700 p-3 text-sm sm:grid-cols-3">
-            <div><dt className="text-xs text-slate-400">{t('events.examLevel')}</dt><dd className="mt-1 font-medium text-white">{t('events.levelOption', { level: exam.level })}</dd></div>
+            <div><dt className="text-xs text-slate-400">{t('events.examLevel')}</dt><dd className="mt-1 font-medium text-white">{level ? tagTitle(level, language) : exam.level}</dd></div>
             <div><dt className="text-xs text-slate-400">{t('events.techniqueCount')}</dt><dd className="mt-1 font-medium text-white">{exam.techniqueIds.length}</dd></div>
             <div><dt className="text-xs text-slate-400">{t('events.date')}</dt><dd className="mt-1 font-medium text-white">{[date, startTime].filter(Boolean).join(' · ') || '—'}</dd></div>
           </dl>

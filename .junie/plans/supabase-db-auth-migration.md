@@ -409,7 +409,7 @@ Prüfer sind eingeladen, die Altdaten liegen in Supabase, das Deployment läuft 
 - `keepalive.yml`: wöchentlicher Cron, der eine REST-Anfrage an Supabase schickt.
 - README: Supabase-Einrichtung, Tabelle der Zugangsdaten, Befehlsreihenfolge, DSGVO-Hinweise.
 
-### Step 7: Datenbank: Profile, Rechte und Rollen
+### ✓ Step 7: Datenbank: Profile, Rechte und Rollen
 `examiners` heißt `profiles`, Rechte und Rollen liegen in eigenen Tabellen und werden in der Datenbank erzwungen.
 
 - Neue Migration: `examiners` → `profiles` umbenennen, `user_id` und `is_admin` entfernen (bestehendes Admin-Recht nach `user_permissions` übernehmen), Fremdschlüssel nach `auth.users` mit `on delete cascade`.
@@ -419,14 +419,14 @@ Prüfer sind eingeladen, die Altdaten liegen in Supabase, das Deployment läuft 
 - RLS aller Tabellen auf die neuen Rechte umstellen (Container-Sichtbarkeit nach Entscheidung 7), RPCs anpassen.
 - Seed: Rechte-Katalog und Rolle „Leser“; Generator-Test erweitern.
 
-### Step 8: Edge Function `admin-users` und Setup
+### ✓ Step 8: Edge Function `admin-users` und Setup
 User lassen sich sicher aus der App einladen, ändern und löschen.
 
 - `supabase/functions/admin-users/index.ts` mit Aktionen `invite`, `setPassword`, `setEmail`, `delete` und Rechteprüfung.
 - Setup-Schritt `functions` (Deploy), Schritt `admins` vergibt nur noch `is_admin` (Bootstrap, entzieht nichts).
 - `db-migrate.yml` deployt die Function mit; Tests für Setup-Schritte und Rechteprüfung (Logik als reine Funktion testbar).
 
-### Step 9: Frontend: Rechte, Benutzer- und Rollenverwaltung
+### ✓ Step 9: Frontend: Rechte, Benutzer- und Rollenverwaltung
 Die App zeigt Bereiche und Aktionen nach effektiven Rechten, berechtigte User verwalten User und Rollen.
 
 - Typ `Profile` mit `permissions`, Repository/Mapper/Cache/Sync von `examiners` auf `profiles` umstellen.
@@ -434,6 +434,6 @@ Die App zeigt Bereiche und Aktionen nach effektiven Rechten, berechtigte User ve
 - Seiten `UserManager.tsx` und `RoleManager.tsx` in `app-container`; Admin-Zeilen für Nicht-Admins nur lesbar.
 - i18n in 5 Sprachen (inkl. Namen aller Rechte), Tests für Rechte-Logik.
 
-### Step 10: Abschluss: Typen, README und Verifikation
+### ✓ Step 10: Abschluss: Typen, README und Verifikation
 - `pnpm db:setup` gegen das Projekt (Migration, Seed, Function, Typen), `pnpm test`, `pnpm build`.
 - README und Zugangsdaten-Tabelle auf Rechte, Rollen, Benutzerverwaltung in der App und `ADMIN_EMAILS` als Bootstrap aktualisieren.

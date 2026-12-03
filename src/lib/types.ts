@@ -1,16 +1,17 @@
-export const LEVELS = [1, 2, 3, 4, 5] as const;
-
-export type Level = (typeof LEVELS)[number];
-export type GeneralTaskPlacement = 'hidden' | 'before' | 'after';
+export type Level = string;
 export type Language = 'de' | 'en' | 'fr' | 'it' | 'es';
 export type TranslationLanguage = Exclude<Language, 'de'>;
-export type Category = `level-${Level}` | 'general' | 'other';
+export interface LanguageStatus {
+  updatedAt?: string;
+  needsUpdate: boolean;
+}
+
+export type LanguageStatusMap = Partial<Record<Language, LanguageStatus>>;
 
 export interface TranslatedContent {
   title?: string;
   teaser?: string;
   details?: string;
-  text?: string;
 }
 
 export type Translations = Partial<Record<TranslationLanguage, TranslatedContent>>;
@@ -19,36 +20,50 @@ export interface LocalizedText {
   title?: string;
   teaser?: string;
   details?: string;
-  /** Compatibility field for previously persisted local drafts. */
-  text: string;
   translations?: Translations;
 }
 
 export interface Technique extends LocalizedText {
   title: string;
   id: string;
-  category: Category;
   tags: string[];
   modification_date: string;
-  level?: Level;
+  languageStatus?: LanguageStatusMap;
 }
 
 export type GeneralTask = Technique;
 
-export interface Tag extends Pick<LocalizedText, 'translations' | 'text'> {
+export interface Tag extends Pick<LocalizedText, 'translations'> {
   title: string;
   id: string;
+  isExamLevel: boolean;
+  isGeneralTask: boolean;
   modification_date: string;
+  languageStatus?: LanguageStatusMap;
 }
 
-export interface Examiner {
+/** A Supabase Auth user's profile (table public.profiles). */
+export interface Profile {
   id: string;
   name: string;
   email: string;
   shortcode: string;
   country: string;
   details: string;
-  is_admin?: boolean;
+  /** Effective permissions (direct + roles, with implications). */
+  permissions: string[];
+  modification_date: string;
+}
+
+/** Profiles appear as examiners in exam containers. */
+export type Examiner = Profile;
+
+export interface Role {
+  id: string;
+  name: string;
+  description: string;
+  is_default: boolean;
+  permissions: string[];
   modification_date: string;
 }
 
@@ -114,40 +129,5 @@ export interface ExamData {
   techniques: Technique[];
   tags: Tag[];
   examiners: Examiner[];
-  /** Empty compatibility list; general tasks now live in techniques with category "general". */
   generalTasks: GeneralTask[];
-}
-
-export interface PreparationSettings {
-  firstName: string;
-  lastName: string;
-  level: Level;
-  candidateCount: number;
-  techniqueCounts: Record<Level, number>;
-  generalTaskPlacements: Record<string, GeneralTaskPlacement>;
-}
-
-export interface ExamTask extends LocalizedText {
-  id: string;
-  kind: 'technique' | 'general';
-  level?: Level;
-  passed: boolean;
-  failed: boolean;
-  repeated: boolean;
-  note: string;
-  ratings?: Ratings;
-}
-
-export interface ExamSession {
-  firstName: string;
-  lastName: string;
-  level: Level;
-  candidateCount: number;
-  date: string;
-  tasks: ExamTask[];
-  kind?: 'random' | 'general';
-  examName?: string;
-  examId?: string;
-  candidateName?: string;
-  generalNote?: string;
 }

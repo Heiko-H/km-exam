@@ -19,7 +19,7 @@ Tests laufen mit `pnpm test`, ein produktionsnaher Build mit `pnpm build`.
 3. **Account → Access Tokens**: Token erzeugen (→ `SUPABASE_ACCESS_TOKEN`).
 4. Optional **resend.com**: Domain verifizieren, API Key erzeugen (→ `RESEND_API_KEY`, `SMTP_SENDER_EMAIL`).
 5. **Authentication → Emails → Templates**: Die Vorlagen *Invite user* und *Reset password* auf Deutsch anpassen. `{{ .ConfirmationURL }}` muss erhalten bleiben.
-6. **Authentication → Users**: Hier werden alle Prüfer verwaltet (*Invite user* bzw. *Add user*). Für jeden Supabase-User legt ein Datenbank-Trigger automatisch ein Prüferprofil in `examiners` an (Name aus dem E-Mail-Präfix, eindeutiges Kürzel, Land `DE`). Name, Kürzel und Land passt der Prüfer danach im Profil der App an. Wird ein User gelöscht, bleiben seine Container und Bewertungen erhalten.
+6. **Ersten Admin anlegen**: Unter **Authentication → Users** den eigenen User einladen bzw. anlegen und die E-Mail in `ADMIN_EMAILS` eintragen. Alle weiteren User verwaltet man danach in der App (siehe „Benutzer, Rechte und Rollen“).
 7. **Organization → Legal Documents**: Den AVV (DPA) abschließen, bei Resend ebenso.
 
 Alle übrigen Einstellungen (Site URL, Redirect URLs, Signup aus, Passwortlänge 12, *Secure email change*, SMTP, Mail-Rate-Limit) setzt `pnpm db:setup` automatisch.
@@ -34,8 +34,8 @@ Alle übrigen Einstellungen (Site URL, Redirect URLs, Signup aus, Passwortlänge
 | `SUPABASE_DB_PASSWORD` | ✔ | **Secret** |
 | `SUPABASE_ACCESS_TOKEN` | ✔ | **Secret** |
 | `SUPABASE_SECRET_KEY` | ✔ (nur Skripte) | – nie hinterlegen |
-| `APP_SITE_URL` | ✔ | – |
-| `ADMIN_EMAILS` (E-Mails bestehender Supabase-User) | ✔ | – |
+| `APP_SITE_URL` | ✔ (wird auch als Secret der Edge Function `admin-users` gesetzt, Ziel der Einladungslinks) | – |
+| `ADMIN_EMAILS` (nur Bootstrap: E-Mails bestehender Supabase-User, die `is_admin` erhalten) | ✔ | – |
 | `RESEND_API_KEY`, `SMTP_SENDER_EMAIL`, `SMTP_SENDER_NAME` | optional | – |
 | `APP_PASSWORD` (alt) | entfernen | Secret nach dem Legacy-Export löschen |
 
@@ -50,9 +50,9 @@ pnpm db:setup --dry-run          # optional: zeigt nur, was passieren würde
 pnpm db:setup
 ```
 
-`pnpm db:setup` führt nacheinander diese Schritte aus: `env-check` (Formate und Live-Test aller Schlüssel), `auth-config`, `link`, `seed`, `push` (Migrationen und Seed), `types` und `admins` (`is_admin` laut `ADMIN_EMAILS`). Das Setup legt **keine** User an und verschickt **keine** E-Mails; die Benutzerverwaltung liegt vollständig in Supabase Auth. Der Status steht in `.supabase-setup-state.json`. Ein erneuter Lauf überspringt erfolgreiche Schritte mit unveränderten Eingaben. Fehlgeschlagene Schritte und solche mit geänderten Werten wiederholt er, ebenso alle Folgeschritte. Bei einem Fehler endet der Befehl mit Exit-Code 1 und nennt die vermutlich falsche Variable (Geheimwerte nur maskiert). Wert in `.env` korrigieren und denselben Befehl erneut starten.
+`pnpm db:setup` führt nacheinander diese Schritte aus: `env-check` (Formate und Live-Test aller Schlüssel), `auth-config`, `link`, `seed` (Stammdaten, Rechte-Katalog, Rolle „Leser“), `push` (Migrationen und Seed), `functions` (Edge Function `admin-users` ohne Docker deployen), `types` und `admins` (vergibt `is_admin` an `ADMIN_EMAILS`, entzieht es aber niemandem). Das Setup legt **keine** User an und verschickt **keine** E-Mails. Der Status steht in `.supabase-setup-state.json`. Ein erneuter Lauf überspringt erfolgreiche Schritte mit unveränderten Eingaben. Fehlgeschlagene Schritte und solche mit geänderten Werten wiederholt er, ebenso alle Folgeschritte. Bei einem Fehler endet der Befehl mit Exit-Code 1 und nennt die vermutlich falsche Variable (Geheimwerte nur maskiert). Wert in `.env` korrigieren und denselben Befehl erneut starten.
 
-Optionen: `--only <schritt>`, `--from <schritt>`, `--force`, `--dry-run`. Einzelbefehle: `pnpm db:link`, `db:push`, `db:types`, `db:seed:generate`, `db:admins` (nach dem Anlegen neuer Admin-User erneut ausführen), `db:import-legacy`.
+Optionen: `--only <schritt>`, `--from <schritt>`, `--force`, `--dry-run`. Einzelbefehle: `pnpm db:link`, `db:push`, `db:types`, `db:seed:generate`, `db:admins` (Notfall-Bootstrap, falls kein Admin mehr Zugriff hat), `db:import-legacy`.
 
 ### 4. Altdaten übernehmen
 
@@ -67,7 +67,7 @@ Pro `id` gewinnt das neuere `modification_date`. Neuere Daten in Supabase werden
 ### 5. GitHub-Workflows
 
 - `deploy.yml` baut mit den Variablen `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY`.
-- `db-migrate.yml` spielt Migrationen und Seed bei Änderungen in `supabase/**` oder `data/**` ein (oder manuell per *Run workflow*).
+- `db-migrate.yml` spielt Migrationen und Seed bei Änderungen in `supabase/**` oder `data/**` ein und deployt die Edge Function `admin-users` (oder manuell per *Run workflow*).
 - `keepalive.yml` ruft Supabase wöchentlich auf, damit das kostenlose Projekt nicht pausiert wird.
 
 ### Datenschutz
@@ -76,12 +76,32 @@ Region Frankfurt, AVV mit Supabase und Resend. Der lokale Offline-Cache ist unve
 
 ## Anmeldung
 
-Jeder Prüfer meldet sich mit seiner eigenen E-Mail-Adresse und seinem Supabase-Passwort an. Neue Konten werden ausschließlich im Supabase-Dashboard (Authentication → Users) angelegt oder eingeladen; Selbstregistrierung ist abgeschaltet. „Passwort vergessen“ versendet einen Reset-Link; die Sitzung endet automatisch um 0 Uhr.
+Jeder User meldet sich mit seiner eigenen E-Mail-Adresse und seinem Supabase-Passwort an. Neue Konten entstehen nur per Einladung (in der App oder im Supabase-Dashboard); Selbstregistrierung ist abgeschaltet. „Passwort vergessen“ versendet einen Reset-Link; die Sitzung endet automatisch um 0 Uhr.
+
+## Benutzer, Rechte und Rollen
+
+Supabase Auth ist die einzige Quelle der Konten. Zu jedem User legt ein Datenbank-Trigger automatisch ein Profil in `profiles` an (Name aus dem E-Mail-Präfix, eindeutiges Kürzel, Land `DE`) und weist alle Standardrollen zu. Name, Kürzel, Land und Details darf jeder in seinem Profil selbst ändern.
+
+| Recht | Bedeutung |
+|---|---|
+| `is_admin` | schließt alle Rechte ein; nur direkt vergebbar, nie über Rollen |
+| `read_techniques` / `write_techniques` | Techniken lesen / bearbeiten |
+| `write_tags` | Schlagwörter (inkl. Prüfungsstufen) bearbeiten; schließt `read_techniques` ein |
+| `participate_exams` | verknüpfte bzw. selbst erstellte Container sehen und bearbeiten, eigene Bewertungen schreiben |
+| `create_exams` | Container anlegen und **alle** Container sehen (Filter „Nur beteiligte Prüfungen“) |
+| `read_news` / `write_news`, `read_events` / `write_events` | für die späteren Bereiche News und Events |
+| `edit_users` | Benutzer und Rollen in der App verwalten |
+
+- Effektive Rechte = Einzelrechte ∪ Rechte der Rollen; `write_*` schließt `read_*` ein, `create_exams` schließt `participate_exams` ein.
+- Die Rolle „Leser“ (alle `read_*`) ist Standardrolle für neue User. Weitere Rollen legt man unter **Rollen** an.
+- Unter **Benutzer** (Recht `edit_users`) lädt man User per E-Mail ein, ändert Profil, Rollen, Einzelrechte, E-Mail und Passwort und löscht User. Einladen, Passwort, E-Mail und Löschen laufen über die Edge Function `admin-users`, die den Secret Key serverseitig hält und die Rechte des Aufrufers prüft.
+- Admins können nur von Admins bearbeitet werden; Nicht-Admins sehen sie nur. `is_admin` vergeben oder entziehen nur Admins. Der letzte Admin kann `is_admin` nicht verlieren und nicht gelöscht werden. Diese Regeln erzwingt die Datenbank (RLS und Trigger), nicht nur die Oberfläche.
+- Wird ein User gelöscht, bleiben seine Container und Bewertungen erhalten; Container gelöschter Ersteller dürfen User mit `create_exams` löschen.
 
 ## Prüfungsdaten pflegen
 
-- Techniken **und** allgemeine Aufgaben stehen gemeinsam in `data/techniques.json`; allgemeine Aufgaben haben `category: "general"`. Titel müssen eindeutig sein.
-- Tags stehen in `data/tags.json`. Prüfer werden nicht als Datei gepflegt, sondern entstehen aus den Supabase-Usern.
+- Techniken **und** allgemeine Aufgaben stehen gemeinsam in `data/techniques.json`. Titel müssen eindeutig sein. Ein veraltetes Feld `category` (`level-1` … `level-5`, `general`) wird beim Seed bzw. Import in das passende Schlagwort umgewandelt.
+- Schlagwörter stehen in `data/tags.json`. Prüfer werden nicht als Datei gepflegt, sondern entstehen aus den Supabase-Usern.
 - Für jeden Eintrag können Übersetzungen in `translations.en`, `translations.fr`, `translations.it` und `translations.es` ergänzt werden. Jede Übersetzung enthält `title` und optional `teaser` und `details`. Deutsch bleibt die Ausgangssprache; fehlende Übersetzungen fallen auf Englisch und anschließend auf Deutsch zurück. Der Build weist auf fehlende Übersetzungen hin.
 - Die Oberfläche ist auf Deutsch, Englisch, Französisch, Italienisch und Spanisch verfügbar. Die gewählte Sprache wird im Browser gespeichert und beim nächsten Öffnen wiederhergestellt.
 - Supabase Auth verwaltet Sitzungen und Passwort-Reset. Die Datenbank erzwingt Zugriffsrechte mit Row Level Security; im Frontend werden nur Project URL und Publishable Key verwendet.
@@ -89,10 +109,12 @@ Jeder Prüfer meldet sich mit seiner eigenen E-Mail-Adresse und seinem Supabase-
 ## Datenmodell, Speicherung und Migration
 
 - **IDs** sind immer UUIDs.
-- **Kategorien:** `level-1` … `level-5`, `general` (allgemeine Aufgaben) und `other` („Sonstige“, z. B. für spätere Trainings; nicht Teil von Prüfungen).
-- **Technik:** `id`, `category`, `tags` (Tag-UUIDs), `modification_date`, `title`, `teaser` (Kurzbeschreibung, max. 200 Zeichen), `details` (HTML aus dem WYSIWYG-Editor Tiptap; wird vor der Anzeige mit DOMPurify bereinigt), `translations`.
-- **Tag:** `id`, `title`, `modification_date`, `translations`. Ein Tag kann vielen Techniken zugeordnet sein und umgekehrt.
-- **Prüfer** (Tabelle `examiners`, Profil zu genau einem Supabase-User über `user_id`): `id`, `name`, `email` (aus Supabase Auth synchronisiert), `shortcode` (eindeutig, wird überall als Kürzel-Tag angezeigt; der Name erscheint als Tooltip), `country`, `details`, `is_admin`.
+- **Prüfungsstufen:** Es gibt keine Kategorien und keine fest codierten Stufen mehr. Jedes Schlagwort mit aktiver Checkbox „Prüfungsstufe“ ist in Prüfungen und bei Prüflingen als Stufe auswählbar. Die Standard-Schlagwörter „Stufe 1“ … „Stufe 5“ haben die festen UUIDs `b0000000-0000-4000-8000-000000000001` … `…005`, „Allgemeine Aufgabe“ hat `…006`.
+- **Technik:** `id`, `tags` (Schlagwort-UUIDs, auch für Stufen und allgemeine Aufgaben), `modification_date`, `title`, `teaser` (Kurzbeschreibung, max. 200 Zeichen), `details` (HTML aus dem WYSIWYG-Editor Tiptap; wird vor der Anzeige mit DOMPurify bereinigt), `translations`.
+- **Schlagwort:** `id`, `title`, `isExamLevel` („Prüfungsstufe“), `isGeneralTask` („Allgemeine Aufgabe“), `modification_date`, `translations`. Ein Schlagwort kann vielen Techniken zugeordnet sein und umgekehrt.
+- **Übersetzungsstatus:** Beim Speichern einer Technik oder eines Schlagworts fragt ein Dialog, welche nicht geänderten Sprachen aktualisiert werden müssen (Hinweis an Übersetzer). Die gewählten Schalter merkt sich der Browser.
+- **JSON-Export der Techniken:** Jede Technik enthält immer alle Übersetzungen (`title`, `teaser`, `details`, `text`, ggf. leer) und für jede Sprache `languageStatus` mit `needsUpdate` und `updatedAt` (`null`, wenn noch kein Wert existiert).
+- **Profile** (Tabelle `profiles`, `id` = Supabase-User-ID): `name`, `email` (aus Supabase Auth synchronisiert), `shortcode` (eindeutig, wird überall als Kürzel-Tag angezeigt; der Name erscheint als Tooltip), `country`, `details`. Rechte liegen in `permissions`, `user_permissions`, `roles`, `role_permissions` und `user_roles`.
 - **Prüfungscontainer** (Menüpunkt „Prüfung“): Ort, Datum, Beginn, Archiviert, verknüpfte Prüfer, Details, enthaltene Prüfungen (eigene Reihenfolge oder initiale Zufallsauswahl) und Prüflinge (Name, E-Mail, Stufen, Prüfer-Kürzel, abgesagt). Nach dem Anlegen lassen sich alle Prüfungen unabhängig von ihrer Entstehungsart über „Techniken hinzufügen“ bearbeiten. Prüfungen und Prüflinge gehören immer genau zu einem Container. Bearbeiten dürfen Ersteller und verknüpfte Prüfer, löschen nur der Ersteller. Die Übersicht ist nach Datum und danach nach Ort sortiert; archivierte Container erscheinen nur mit dem Filter „Archiviert“.
 - **Bewertungen** werden pro Prüfung, Prüfling und Prüfer getrennt gespeichert (Bestanden, Wiederholt, T/R/K/S, Notizen, allgemeine Prüfernotiz und Gesamtentscheidung je Stufe). Beim Durchführen werden nur nicht abgesagte Prüflinge der passenden Stufe angeboten.
 - **Übergang der lokalen Daten:** Die alte App speichert Daten verschlüsselt im Browser. Vor dem Wechsel muss auf jedem Gerät mit der Übergangsversion unter Profil → „Lokale Daten exportieren“ eine JSON-Datei erstellt werden; die neue Version kann den alten verschlüsselten Speicher nicht übernehmen.
@@ -117,6 +139,7 @@ Eine Zufallsprüfung nutzt SHA-256 über `Ort|Datum|Stufe|laufende Nummer der Pr
 
 - Die Termin-Uhrzeit wird mit einem nativen Timepicker ausgewählt, nie mit Stunden- oder Minuten-Buttons. Zulässig sind Zeiten von 08:00 bis 20:00 Uhr in 15-Minuten-Schritten.
 - Druckausgaben verwenden keine Hintergrundfarben oder Schatten. Der Druckhintergrund bleibt transparent, damit keine Druckerfarbe verschwendet wird.
+- Alle Buttons verwenden Icons statt Text; Text nur, wenn es kein geeignetes Icon gibt.
 - Inhaltsseiten verwenden den gemeinsamen Container `app-container` mit 100 % Breite, maximal 64 rem und zentral definierten Breakpoints: 0,75 rem Seitenabstand, ab 40 rem 1,5 rem und ab 64 rem 2 rem. Neue Seiten müssen dieselbe Klasse nutzen, damit alle Container gleich breit ausgerichtet bleiben.
 
 ## GitHub Pages

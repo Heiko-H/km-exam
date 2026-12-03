@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import type { ExamEvent, Examiner, Level } from '../lib/types';
+import type { ExamEvent, Examiner, Level, Tag } from '../lib/types';
 import { isInvolved, sortEvents } from '../lib/eventModel';
 import { PageHeader } from './PageHeader';
 import type { AppRoute } from './NavigationMenu';
 import { useI18n } from '../i18n/I18nProvider';
 import { formatDate } from '../lib/date';
+import { usePermissions } from '../lib/permissions';
+import { examLevelTags, tagTitle } from '../lib/tags';
 
 interface EventListProps {
   events: ExamEvent[];
   examiners: Examiner[];
+  tags: Tag[];
   activeExaminerId: string;
   onNavigate: (route: AppRoute) => void;
   onLock: () => void;
@@ -19,8 +22,9 @@ interface EventListProps {
 
 type SortKey = 'date' | 'location' | 'candidates';
 
-export function EventList({ events, examiners, activeExaminerId, onNavigate, onLock, onCreate, onOpen }: EventListProps) {
+export function EventList({ events, examiners, tags, activeExaminerId, onNavigate, onLock, onCreate, onOpen }: EventListProps) {
   const { t, language } = useI18n();
+  const { can } = usePermissions();
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState<Level | 'all'>('all');
   const [showArchived, setShowArchived] = useState(false);
@@ -28,6 +32,7 @@ export function EventList({ events, examiners, activeExaminerId, onNavigate, onL
   const [sortKey, setSortKey] = useState<SortKey>('date');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const collator = useMemo(() => new Intl.Collator(language, { sensitivity: 'base', numeric: true }), [language]);
+  const levels = examLevelTags(tags, language);
   const visibleEvents = useMemo(() => {
     const filtered = events.filter((event) => {
       if (showArchived ? !event.archived : event.archived) return false;
@@ -51,6 +56,10 @@ export function EventList({ events, examiners, activeExaminerId, onNavigate, onL
     });
   }, [activeExaminerId, collator, events, examiners, involvedOnly, language, level, query, showArchived, sortDirection, sortKey, t]);
   const shortcode = examiners.find((item) => item.id === activeExaminerId)?.shortcode;
+  const levelName = (id: Level) => {
+    const tag = tags.find((item) => item.id === id);
+    return tag ? tagTitle(tag, language) : id;
+  };
   const columns: { key?: SortKey; label: string }[] = [
     { key: 'date', label: t('events.date') },
     { label: t('events.startTime') },
@@ -80,7 +89,7 @@ export function EventList({ events, examiners, activeExaminerId, onNavigate, onL
       <PageHeader activeRoute="exams" examinerShortcode={shortcode} onLock={onLock} onNavigate={onNavigate} title={t('events.title')} />
       <main className="app-container space-y-5 py-5 sm:py-8">
         <div className="flex flex-wrap items-center gap-3">
-          <button className="rounded-md bg-primary px-4 py-2 font-semibold text-white hover:bg-primary-hover" onClick={onCreate} type="button">{t('events.new')}</button>
+          {can('create_exams') && <button className="rounded-md bg-primary px-4 py-2 font-semibold text-white hover:bg-primary-hover" onClick={onCreate} type="button">{t('events.new')}</button>}
           <label className="inline-flex min-h-10 items-center gap-2 rounded-md border border-slate-600 px-3 text-sm text-slate-200">
             <input checked={involvedOnly} className="accent-primary" onChange={(event) => setInvolvedOnly(event.target.checked)} type="checkbox" />
             {t('events.involvedOnly')}
@@ -97,7 +106,7 @@ export function EventList({ events, examiners, activeExaminerId, onNavigate, onL
           <fieldset>
             <legend className="mb-1.5 text-sm text-slate-300">{t('events.level')}</legend>
             <div className="flex flex-wrap gap-2">
-              {(['all', 1, 2, 3, 4, 5] as const).map((item) => <button aria-pressed={level === item} className={`min-h-9 rounded-md border px-3 text-sm ${level === item ? 'border-primary bg-primary/15 text-primary' : 'border-slate-600 text-slate-300 hover:bg-slate-700'}`} key={item} onClick={() => setLevel(item)} type="button">{item === 'all' ? t('events.allLevels') : item}</button>)}
+              {([{ id: 'all', title: t('events.allLevels') }, ...levels.map((tag) => ({ id: tag.id, title: tagTitle(tag, language) }))]).map((item) => <button aria-pressed={level === item.id} className={`min-h-9 rounded-md border px-3 text-sm ${level === item.id ? 'border-primary bg-primary/15 text-primary' : 'border-slate-600 text-slate-300 hover:bg-slate-700'}`} key={item.id} onClick={() => setLevel(item.id)} type="button">{item.title}</button>)}
             </div>
           </fieldset>
         </div>
@@ -109,7 +118,7 @@ export function EventList({ events, examiners, activeExaminerId, onNavigate, onL
                 <td className="whitespace-nowrap px-4 py-3 text-primary">{event.date ? formatDate(event.date, language) : '—'}</td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums">{event.startTime || '—'}</td>
                 <td className="min-w-48 px-4 py-3 font-semibold text-white">{event.location || t('events.unnamed')}</td>
-                <td className="max-w-72 px-4 py-3"><div className="flex flex-wrap gap-1.5">{event.exams.length ? event.exams.map((exam) => <span className="rounded-full border border-slate-600 px-2 py-0.5 text-xs" key={exam.id}>{exam.name} · {exam.level}</span>) : '—'}</div></td>
+                <td className="max-w-72 px-4 py-3"><div className="flex flex-wrap gap-1.5">{event.exams.length ? event.exams.map((exam) => <span className="rounded-full border border-slate-600 px-2 py-0.5 text-xs" key={exam.id}>{exam.name} · {levelName(exam.level)}</span>) : '—'}</div></td>
                 <td className="px-4 py-3 tabular-nums">{event.candidates.length}</td>
                 <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5">{event.examinerIds.length ? event.examinerIds.map((id) => <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs" key={id} title={examiners.find((item) => item.id === id)?.name}>{examiners.find((item) => item.id === id)?.shortcode ?? '—'}</span>) : '—'}</div></td>
               </tr>)}

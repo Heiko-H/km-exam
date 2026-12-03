@@ -8,19 +8,20 @@ import { ExamsPage } from './components/ExamsPage';
 import { TechniqueManager } from './components/TechniqueManager';
 import { Placeholder } from './components/Placeholder';
 import { Profile } from './components/Profile';
+import { UserManager } from './components/UserManager';
 import type { AppRoute } from './components/NavigationMenu';
-import type { ExamData, ExamEvent, Examiner, Tag, Technique } from './lib/types';
+import type { ExamData, ExamEvent, Profile as UserProfile, Tag, Technique } from './lib/types';
 import { localDateString } from './lib/random';
 import { isPasswordRecoveryLink } from './lib/authRedirect';
 import { supabase } from './lib/supabase';
 import { mergeByModificationDate } from './lib/dataStore';
-import { examinerFromRow, type ExaminerRow } from './lib/db/mappers';
-import { createExecutor, loadMasterData, pullEvents, saveExaminerProfile } from './lib/db/repository';
+import { createExecutor, loadMasterData, loadOwnProfile, pullEvents, saveProfile } from './lib/db/repository';
+import { createPermissions, PermissionsProvider } from './lib/permissions';
 import { clearAllCaches, loadSnapshot, saveSnapshot } from './lib/sync/localCache';
 import { diffEvents } from './lib/sync/syncQueue';
 import { useSync } from './lib/sync/useSync';
 import { SyncStatus } from './components/SyncStatus';
-
+import { normalizeEventLevels, removeTagFromEvents, removeTagFromTechniques, removeTechniqueFromEvents } from './lib/tags';
 function mergeData(base: ExamData, incoming: ExamData): ExamData {
   return {
     techniques: mergeByModificationDate(base.techniques, incoming.techniques),
@@ -34,7 +35,7 @@ export default function App() {
   const { t } = useI18n();
   const [data, setData] = useState<ExamData | null>(null);
   const [events, setEvents] = useState<ExamEvent[]>([]);
-  const [examiner, setExaminer] = useState<Examiner | null>(null);
+  const [examiner, setExaminer] = useState<UserProfile | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [route, setRoute] = useState<AppRoute>('home');
   const [checkingSession, setCheckingSession] = useState(true);
@@ -98,29 +99,33 @@ export default function App() {
     setCheckingProfile(true);
     async function loadExaminer() {
       try {
-        const { data: row, error } = await supabase.from('examiners').select('*').eq('user_id', userId).maybeSingle();
+        const cached = loadSnapshot(userId);
+        const cachedData = { techniques: [], tags: [], examiners: [], generalTasks: [], ...cached?.data };
+        let currentExaminer: UserProfile | null;
+        try {
+          currentExaminer = await loadOwnProfile(supabase, userId);
+        } catch (error) {
+          // Offline: fall back to the cached profile including its permissions.
+          currentExaminer = cachedData.examiners.find((item) => item.id === userId && Array.isArray(item.permissions)) ?? null;
+          if (!currentExaminer) throw error;
+        }
         if (!active) return;
-        if (error || !row) {
-          setLoginError(error ? 'login.sessionError' : 'login.noExaminer');
+        if (!currentExaminer) {
+          setLoginError('login.noExaminer');
           await supabase.auth.signOut();
           return;
         }
-
-        const currentExaminer = examinerFromRow(row as ExaminerRow);
-        const cached = loadSnapshot(userId);
-        const cachedData = cached?.data ?? { techniques: [], tags: [], examiners: [], generalTasks: [] };
         setExaminer(currentExaminer);
-        setData(mergeData(cachedData, { techniques: [], tags: [], examiners: [currentExaminer], generalTasks: [] }));
-        setEvents(cached?.events ?? []);
+        const ownProfile = currentExaminer;
+        setData({
+          ...cachedData,
+          generalTasks: [],
+          examiners: [...cachedData.examiners.filter((item) => item.id !== ownProfile.id), ownProfile],
+        });
+        setEvents((cached?.events ?? []).map(normalizeEventLevels));
         setRoute('home');
         setLoginError(null);
         setCheckingProfile(false);
-        try {
-          const remote = await loadMasterData(supabase);
-          if (active) setData((current) => mergeData(current ?? cachedData, remote));
-        } catch {
-          // Offline: keep working with the cached snapshot.
-        }
       } catch {
         if (!active) return;
         setLoginError('login.sessionError');
@@ -159,7 +164,20 @@ export default function App() {
   const execute = useMemo(() => createExecutor(supabase), []);
   const pull = useCallback(() => pullEvents(supabase), []);
   const onPulled = useCallback((merge: (local: ExamEvent[]) => ExamEvent[]) => setEvents((current) => merge(current)), []);
-  const { state: syncState, push } = useSync({ userId: examiner && session ? session.user.id : null, execute, pull, onPulled });
+  const { state: syncState, push, sync } = useSync({ userId: examiner && session ? session.user.id : null, execute, pull, onPulled });
+
+  useEffect(() => {
+    if (!session || !data) return;
+    let active = true;
+    void sync();
+    void loadMasterData(supabase).then((remote) => {
+      if (!active) return;
+      setData((current) => ({ ...mergeData(current ?? remote, remote), examiners: remote.examiners }));
+    }).catch(() => {
+      // Offline: keep working with the cached snapshot.
+    });
+    return () => { active = false; };
+  }, [route, session?.user.id, Boolean(data), sync]);
 
   if (checkingSession || (session && checkingProfile && !passwordRecovery)) {
     return <main className="p-8 text-center text-slate-300">{t('app.loading')}</main>;
@@ -181,8 +199,22 @@ export default function App() {
     setData((current) => current ? ({ ...current, tags: current.tags.some((existing) => existing.id === tag.id) ? current.tags.map((existing) => existing.id === tag.id ? tag : existing) : [...current.tags, tag] }) : current);
     push([{ kind: 'saveTag', tag }]);
   };
-  const saveExaminer = async (updated: Examiner) => {
-    await saveExaminerProfile(supabase, updated);
+  const deleteItem = (id: string) => {
+    setData((current) => current ? ({ ...current, techniques: current.techniques.filter((item) => item.id !== id) }) : current);
+    setEvents((current) => removeTechniqueFromEvents(current, id));
+    push([{ kind: 'deleteTechnique', id }]);
+  };
+  const deleteTag = (id: string) => {
+    setData((current) => current ? ({
+      ...current,
+      tags: current.tags.filter((tag) => tag.id !== id),
+      techniques: removeTagFromTechniques(current.techniques, id),
+    }) : current);
+    setEvents((current) => removeTagFromEvents(current, id));
+    push([{ kind: 'deleteTag', id }]);
+  };
+  const saveExaminer = async (updated: UserProfile) => {
+    await saveProfile(supabase, updated);
 
     const savedExaminer = { ...updated, email: examiner.email };
     setExaminer(savedExaminer);
@@ -190,15 +222,24 @@ export default function App() {
   };
 
   const changeEvents = (next: ExamEvent[]) => {
-    push(diffEvents(events, next, examiner.id));
-    setEvents(next);
+    const normalized = next.map(normalizeEventLevels);
+    push(diffEvents(events, normalized, examiner.id));
+    setEvents(normalized);
   };
 
+  const updateProfiles = (profiles: UserProfile[]) => {
+    setData((current) => current ? ({ ...current, examiners: profiles }) : current);
+    const own = profiles.find((item) => item.id === examiner.id);
+    if (own) setExaminer(own);
+  };
+
+  const { can } = createPermissions(examiner.permissions);
   let page: ReactNode;
-  if (route === 'home') page = <Home activeRoute="home" examinerShortcode={examiner.shortcode} onLock={lockApp} onNavigate={navigate} />;
-  else if (route === 'exams') page = <ExamsPage events={events} examiners={data.examiners} techniques={data.techniques} examiner={examiner} onEventsChange={changeEvents} onLock={lockApp} onNavigate={navigate} />;
-  else if (route === 'techniques') page = <TechniqueManager activeRoute="techniques" canEdit={examiner.is_admin === true} items={data.techniques} tags={data.tags} onLock={lockApp} onNavigate={navigate} onSaveItem={saveItem} onSaveTag={saveTag} />;
-  else if (route === 'profile') page = <Profile data={data} events={events} examiner={examiner} examiners={data.examiners} onLock={lockApp} onNavigate={navigate} onSave={saveExaminer} />;
-  else page = <Placeholder route={route} onLock={lockApp} onNavigate={navigate} />;
-  return <>{page}<SyncStatus state={syncState} /></>;
+  if (route === 'exams' && can('participate_exams')) page = <ExamsPage tags={data.tags} events={events} examiners={data.examiners} techniques={data.techniques} examiner={examiner} onEventsChange={changeEvents} onLock={lockApp} onNavigate={navigate} />;
+  else if (route === 'techniques' && can('read_techniques')) page = <TechniqueManager activeRoute="techniques" canEdit={can('write_techniques')} canEditTags={can('write_tags')} events={events} items={data.techniques} tags={data.tags} onDeleteItem={deleteItem} onDeleteTag={deleteTag} onLock={lockApp} onNavigate={navigate} onSaveItem={saveItem} onSaveTag={saveTag} />;
+  else if (route === 'profile') page = <Profile examiner={examiner} examiners={data.examiners} onLock={lockApp} onNavigate={navigate} onSave={saveExaminer} />;
+  else if (route === 'users' && can('edit_users')) page = <UserManager currentUser={examiner} onLock={lockApp} onNavigate={navigate} onProfilesChange={updateProfiles} />;
+  else if (route === 'training' || route === 'news' && can('read_news') || route === 'events' && can('read_events')) page = <Placeholder route={route} onLock={lockApp} onNavigate={navigate} />;
+  else page = <Home activeRoute="home" examinerShortcode={examiner.shortcode} onLock={lockApp} onNavigate={navigate} />;
+  return <PermissionsProvider permissions={examiner.permissions}>{page}<SyncStatus state={syncState} /></PermissionsProvider>;
 }
