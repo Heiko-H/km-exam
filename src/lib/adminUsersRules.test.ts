@@ -61,4 +61,16 @@ describe('authorizeAdminUsers', () => {
     expect(authorizeAdminUsers({ ...admin, action: 'delete', targetId: 'a2', targetIsAdmin: true, adminCount: 2 })).toBeNull();
     expect(authorizeAdminUsers({ ...admin, action: 'delete', targetId: 'a1', adminCount: 2 })).toBe('self_delete');
   });
+
+  it('lets user managers block normal users but not themselves or admins', () => {
+    expect(authorizeAdminUsers({ callerId: 'u2', callerPermissions: ['read_news'], action: 'block', targetId: 'u3' })).toBe('forbidden');
+    expect(authorizeAdminUsers({ callerId: 'u2', callerPermissions: ['read_news'], action: 'unblock', targetId: 'u3' })).toBe('forbidden');
+    expect(authorizeAdminUsers({ ...editor, action: 'block', targetId: 'u2' })).toBeNull();
+    expect(authorizeAdminUsers({ ...editor, action: 'unblock', targetId: 'u2' })).toBeNull();
+    expect(authorizeAdminUsers({ ...editor, action: 'block', targetId: 'u1' })).toBe('self_block');
+    expect(authorizeAdminUsers({ ...editor, action: 'unblock', targetId: 'u1' })).toBe('self_block');
+    expect(authorizeAdminUsers({ ...editor, action: 'block', targetId: 'a2', targetIsAdmin: true })).toBe('admin_only');
+    expect(authorizeAdminUsers({ ...editor, action: 'unblock', targetId: 'a2', targetIsAdmin: true })).toBe('admin_only');
+    expect(authorizeAdminUsers({ ...admin, action: 'block', targetId: 'a2', targetIsAdmin: true })).toBeNull();
+  });
 });

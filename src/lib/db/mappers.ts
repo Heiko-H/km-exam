@@ -47,6 +47,7 @@ export interface ProfileRow {
   shortcode: string;
   country: string;
   details: string | null;
+  blocked: boolean;
   modification_date: string;
 }
 
@@ -199,7 +200,8 @@ export function profileFromRow(row: ProfileRow, permissions: string[] = []): Pro
     shortcode: row.shortcode,
     country: row.country,
     details: row.details ?? '',
-    permissions,
+    permissions: row.blocked ? [] : permissions,
+    blocked: row.blocked ?? false,
     modification_date: normalizeDate(row.modification_date),
   };
 }

@@ -177,6 +177,7 @@ export type AdminUsersRequest =
   | { action: 'invite'; userId: string }
   | { action: 'setPassword'; userId: string; password: string }
   | { action: 'setEmail'; userId: string; email: string }
+  | { action: 'block' | 'unblock'; userId: string }
   | { action: 'delete'; userId: string };
 
 export class AdminUsersError extends Error {
@@ -201,6 +202,7 @@ export async function callAdminUsers(client: SupabaseClient, request: AdminUsers
         // Keep the generic error.
       }
     }
+    if (/unknown action/i.test(message)) code = 'outdated';
     throw new AdminUsersError(code, message);
   }
   return (data ?? {}) as { userId?: string };

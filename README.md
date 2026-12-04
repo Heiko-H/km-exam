@@ -33,7 +33,7 @@ Alle übrigen Einstellungen (Site URL, Redirect URLs, Signup aus, Passwortlänge
 | `SUPABASE_PROJECT_REF` | ✔ | **Variable** |
 | `SUPABASE_DB_PASSWORD` | ✔ | **Secret** |
 | `SUPABASE_ACCESS_TOKEN` | ✔ | **Secret** |
-| `SUPABASE_SECRET_KEY` | ✔ (nur Skripte) | – nie hinterlegen |
+| `SUPABASE_SECRET_KEY` | ✔ (nur Skripte) | **Secret** (nur für den Keep-alive-Workflow) |
 | `APP_SITE_URL` | ✔ (wird auch als Secret der Edge Function `admin-users` gesetzt, Ziel der Einladungslinks) | – |
 | `ADMIN_EMAILS` (nur Bootstrap: E-Mails bestehender Supabase-User, die `is_admin` erhalten) | ✔ | – |
 | `RESEND_API_KEY`, `SMTP_SENDER_EMAIL`, `SMTP_SENDER_NAME` | optional | – |
@@ -68,7 +68,7 @@ Pro `id` gewinnt das neuere `modification_date`. Neuere Daten in Supabase werden
 
 - `deploy.yml` baut mit den Variablen `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY`.
 - `db-migrate.yml` spielt Migrationen und Seed bei Änderungen in `supabase/**` oder `data/**` ein und deployt die Edge Function `admin-users` (oder manuell per *Run workflow*).
-- `keepalive.yml` ruft Supabase wöchentlich auf, damit das kostenlose Projekt nicht pausiert wird.
+- `keepalive.yml` fragt Supabase jede Nacht authentifiziert ab, damit das kostenlose Projekt nicht pausiert wird. Dafür `SUPABASE_SECRET_KEY` als GitHub-Actions-Secret hinterlegen.
 
 ### Datenschutz
 
@@ -76,7 +76,7 @@ Region Frankfurt, AVV mit Supabase und Resend. Der lokale Offline-Cache ist unve
 
 ## Anmeldung
 
-Jeder User meldet sich mit seiner eigenen E-Mail-Adresse und seinem Supabase-Passwort an. Neue Konten entstehen nur per Einladung (in der App oder im Supabase-Dashboard); Selbstregistrierung ist abgeschaltet. „Passwort vergessen“ versendet einen Reset-Link; die Sitzung endet automatisch um 0 Uhr.
+Jeder User meldet sich mit seiner eigenen E-Mail-Adresse und seinem Supabase-Passwort an. Berechtigte Verwalter können Konten ohne E-Mail-Versand anlegen; Einladungs- und Loginlinks werden bei Bedarf ausdrücklich über das geöffnete Benutzerprofil versendet. Selbstregistrierung ist abgeschaltet. „Passwort vergessen“ versendet einen Reset-Link; die Sitzung endet automatisch um 0 Uhr.
 
 ## Benutzer, Rechte und Rollen
 
@@ -94,7 +94,7 @@ Supabase Auth ist die einzige Quelle der Konten. Zu jedem User legt ein Datenban
 
 - Effektive Rechte = Einzelrechte ∪ Rechte der Rollen; `write_*` schließt `read_*` ein, `create_exams` schließt `participate_exams` ein.
 - Die Rolle „Leser“ (alle `read_*`) ist Standardrolle für neue User. Weitere Rollen legt man unter **Rollen** an.
-- Unter **Benutzer** (Recht `edit_users`) lädt man User per E-Mail ein, ändert Profil, Rollen, Einzelrechte, E-Mail und Passwort und löscht User. Einladen, Passwort, E-Mail und Löschen laufen über die Edge Function `admin-users`, die den Secret Key serverseitig hält und die Rechte des Aufrufers prüft.
+- Unter **Benutzer** (Recht `edit_users`) legt man User ohne automatischen E-Mail-Versand an, ändert Profil, Rollen, Einzelrechte, E-Mail und Passwort und löscht oder sperrt User. Einladungs- und Loginlinks werden nur auf ausdrückliche Aktion im geöffneten Profil versendet. Diese Aktionen laufen über die Edge Function `admin-users`, die den Secret Key serverseitig hält und die Rechte des Aufrufers prüft.
 - Admins können nur von Admins bearbeitet werden; Nicht-Admins sehen sie nur. `is_admin` vergeben oder entziehen nur Admins. Der letzte Admin kann `is_admin` nicht verlieren und nicht gelöscht werden. Diese Regeln erzwingt die Datenbank (RLS und Trigger), nicht nur die Oberfläche.
 - Wird ein User gelöscht, bleiben seine Container und Bewertungen erhalten; Container gelöschter Ersteller dürfen User mit `create_exams` löschen.
 

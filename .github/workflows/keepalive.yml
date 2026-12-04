@@ -1,9 +1,9 @@
 name: Supabase keep-alive
 
-# Free projects are paused after 7 days without activity; a weekly request prevents that.
+# Free projects are paused after 7 days without activity; this nightly query keeps the database active.
 on:
   schedule:
-    - cron: '17 6 * * 1'
+    - cron: '17 2 * * *'
   workflow_dispatch:
 
 jobs:
@@ -13,9 +13,12 @@ jobs:
       - name: Ping Supabase
         env:
           SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
-          status=$(curl -s -o /dev/null -w '%{http_code}' "$SUPABASE_URL/rest/v1/techniques?select=id&limit=1" -H "apikey: $SUPABASE_KEY")
-          echo "HTTP $status"
-          # 200 (or 401 without a session) proves the project is awake.
-          if [ "$status" -ge 500 ] || [ "$status" = "000" ]; then exit 1; fi
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_KEY"
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 3 --retry-all-errors --retry-delay 5 --max-time 30 \
+            "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1" \
+            --header "apikey: $SUPABASE_KEY"
+          echo "Supabase REST query succeeded."

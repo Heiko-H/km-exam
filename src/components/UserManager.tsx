@@ -11,7 +11,7 @@ import { supabase } from '../lib/supabase';
 import { AdminUsersError, callAdminUsers, loadUserAdminData, saveProfile, saveUserAccess, type UserAdminData } from '../lib/db/repository';
 import { canAssignPermission, canManageUser, expandPermissions, MIN_PASSWORD_LENGTH, usePermissions } from '../lib/permissions';
 import { IconButton } from './Icons';
-import { PermissionGrid } from './PermissionGrid';
+import { PermissionChips, PermissionGrid } from './PermissionGrid';
 import { RoleManager } from './RoleManager';
 
 interface UserManagerProps {
@@ -22,7 +22,7 @@ interface UserManagerProps {
 }
 
 const fieldClass = 'mt-1.5 min-h-11 w-full rounded-md border border-slate-600 bg-field px-3 text-white disabled:opacity-60';
-const errorCodes = ['forbidden', 'admin_only', 'last_admin', 'self_delete', 'invalid_input'];
+const errorCodes = ['forbidden', 'admin_only', 'last_admin', 'self_delete', 'self_block', 'invalid_input', 'outdated'];
 
 export function permissionLabel(t: (key: MessageKey) => string, code: string): string {
   return t(`perm.${code}` as MessageKey);
@@ -127,8 +127,9 @@ export function UserManager({ currentUser, onNavigate, onLock, onProfilesChange 
                     </span>
                     {isAdmin && <span className="rounded-full border border-amber-700 px-2 py-0.5 text-xs text-amber-200">{t('users.admin')}</span>}
                     {profile.id === currentUser.id && <span className="rounded-full border border-slate-600 px-2 py-0.5 text-xs text-slate-300">{t('users.you')}</span>}
+                    {profile.blocked && <span className="rounded-full border border-red-800 px-2 py-0.5 text-xs text-red-300">{t('users.blocked')}</span>}
                     {roleNames.map((name) => <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300" key={name}>{name}</span>)}
-                    <span className="text-xs text-slate-400">{t('users.permissionCount', { count: profile.permissions.length })}</span>
+                    <PermissionChips permissions={profile.permissions} />
                   </button>
                 </li>
               );
@@ -181,6 +182,7 @@ function UserEditor({ profile, data, callerId, callerPermissions, describeError,
   const context = { callerId, callerPermissions, targetId: profile.id, targetIsAdmin };
   const canEdit = canManageUser(context);
   const canAdminister = canEdit && canManageUser({ ...context, targetId: undefined });
+  const canBlock = canAdminister && profile.id !== callerId;
   const [name, setName] = useState(profile.name);
   const [shortcode, setShortcode] = useState(profile.shortcode);
   const [country, setCountry] = useState(profile.country);
@@ -271,7 +273,8 @@ function UserEditor({ profile, data, callerId, callerPermissions, describeError,
         </form>
         {canAdminister && (
           <div className="mt-6 grid gap-4 border-t border-slate-700 pt-5 sm:grid-cols-2">
-            {!isSelf && <div className="sm:col-span-2"><IconButton disabled={busy} icon="send" label={t('users.inviteSend')} onClick={() => void run(() => callAdminUsers(supabase, { action: 'invite', userId: profile.id }).then(() => undefined), t('users.inviteSent', { email: profile.email }), false)} /></div>}
+            {!isSelf && <div className="sm:col-span-2"><IconButton disabled={busy || profile.blocked} icon="send" label={t('users.inviteSend')} onClick={() => void run(() => callAdminUsers(supabase, { action: 'invite', userId: profile.id }).then(() => undefined), t('users.inviteSent', { email: profile.email }), false)} /></div>}
+            {canBlock && <div className="sm:col-span-2"><IconButton className={profile.blocked ? '' : 'border-red-900 text-red-300 hover:bg-red-950/40'} disabled={busy} icon={profile.blocked ? 'unlock' : 'lock'} label={profile.blocked ? t('users.unblock') : t('users.block')} onClick={() => void run(() => callAdminUsers(supabase, { action: profile.blocked ? 'unblock' : 'block' as const, userId: profile.id }).then(() => undefined), profile.blocked ? t('users.unblockedSuccess') : t('users.blockedSuccess'), false)} /></div>}
             <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void run(() => callAdminUsers(supabase, { action: 'setEmail', userId: profile.id, email: email.trim() }).then(() => undefined), t('users.emailSet'), false).then(() => setEmail('')); }}>
               <label className="block text-sm text-slate-300">{t('users.newEmail')}<input className={fieldClass} disabled={busy} onChange={(e) => setEmail(e.target.value)} required type="email" value={email} /></label>
               <IconButton disabled={busy} icon="mail" label={t('users.setEmail')} type="submit" />

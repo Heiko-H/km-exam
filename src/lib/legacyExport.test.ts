@@ -7,7 +7,7 @@ describe('createLegacyExport', () => {
     const data: ExamData = {
       techniques: [{ id: 'technique-1', title: 'Technik', tags: [], modification_date: '2026-01-01T00:00:00.000Z' }],
       tags: [{ id: 'tag-1', title: 'Tag', isExamLevel: false, isGeneralTask: false, modification_date: '2026-01-01T00:00:00.000Z' }],
-      examiners: [{ id: 'examiner-1', name: 'Prüfer', email: 'examiner@example.com', shortcode: 'PR', country: 'DE', details: '', permissions: [], modification_date: '2026-01-01T00:00:00.000Z' }],
+      examiners: [{ id: 'examiner-1', name: 'Prüfer', email: 'examiner@example.com', shortcode: 'PR', country: 'DE', details: '', permissions: [], blocked: false, modification_date: '2026-01-01T00:00:00.000Z' }],
       generalTasks: [],
     };
     const events: ExamEvent[] = [{

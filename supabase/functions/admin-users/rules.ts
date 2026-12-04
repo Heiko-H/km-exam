@@ -18,7 +18,7 @@ export const PERMISSION_CODES = [
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
-export type AdminUsersAction = 'create' | 'invite' | 'setPassword' | 'setEmail' | 'delete';
+export type AdminUsersAction = 'create' | 'invite' | 'setPassword' | 'setEmail' | 'block' | 'unblock' | 'delete';
 
 export type AdminUsersError =
   | 'unauthorized'
@@ -26,6 +26,7 @@ export type AdminUsersError =
   | 'admin_only'
   | 'last_admin'
   | 'self_delete'
+  | 'self_block'
   | 'invalid_input';
 
 export const MIN_PASSWORD_LENGTH = 12;
@@ -85,6 +86,7 @@ export function authorizeAdminUsers(input: AuthorizeInput): AdminUsersError | nu
   }
   if (action === 'create') return input.email && EMAIL.test(input.email) && Boolean(input.name?.trim()) ? null : 'invalid_input';
   if (!targetId) return 'invalid_input';
+  if ((action === 'block' || action === 'unblock') && targetId === callerId) return 'self_block';
   if (targetIsAdmin && !callerPermissions.includes('is_admin')) return 'admin_only';
 
   switch (action) {
@@ -95,6 +97,9 @@ export function authorizeAdminUsers(input: AuthorizeInput): AdminUsersError | nu
     case 'delete':
       if (targetId === callerId) return 'self_delete';
       if (targetIsAdmin && (input.adminCount ?? 0) <= 1) return 'last_admin';
+      return null;
+    case 'block':
+    case 'unblock':
       return null;
     default:
       return 'invalid_input';
@@ -107,5 +112,6 @@ export const ERROR_STATUS: Record<AdminUsersError, number> = {
   admin_only: 403,
   last_admin: 409,
   self_delete: 409,
+  self_block: 409,
   invalid_input: 400,
 };

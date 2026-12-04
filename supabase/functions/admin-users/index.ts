@@ -1,5 +1,5 @@
 // Supabase Edge Function: user administration that needs the secret key.
-// Actions: create, invite, setPassword, setEmail, delete. The caller is verified via the JWT,
+// Actions: create, invite, setPassword, setEmail, block, unblock, delete. The caller is verified via the JWT,
 // permissions come from public.effective_permissions(); admins can only be changed by admins.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { authorizeAdminUsers, ERROR_STATUS, type AdminUsersAction, type AdminUsersError } from './rules.ts';
@@ -29,7 +29,7 @@ function secretKey(): string {
   throw new Error('No secret key available');
 }
 
-const ACTIONS: AdminUsersAction[] = ['create', 'invite', 'setPassword', 'setEmail', 'delete'];
+const ACTIONS: AdminUsersAction[] = ['create', 'invite', 'setPassword', 'setEmail', 'block', 'unblock', 'delete'];
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -115,6 +115,23 @@ Deno.serve(async (request) => {
     case 'setEmail': {
       const { error } = await admin.auth.admin.updateUserById(body.userId!, { email: body.email!.trim(), email_confirm: true });
       if (error) return json({ error: 'server', message: error.message }, 400);
+      return json({ ok: true });
+    }
+    case 'block':
+    case 'unblock': {
+      const blocked = body.action === 'block';
+      if (blocked) {
+        const { data: profile, error: profileError } = await admin.from('profiles').update({ blocked }).eq('id', body.userId!).select('id').maybeSingle();
+        if (profileError) return json({ error: 'server', message: profileError.message }, 400);
+        if (!profile) return json({ error: 'server', message: 'User profile not found' }, 404);
+      }
+      const { error: authError } = await admin.auth.admin.updateUserById(body.userId!, { ban_duration: blocked ? '876000h' : 'none' });
+      if (authError) return json({ error: 'server', message: authError.message }, 400);
+      if (!blocked) {
+        const { data: profile, error: profileError } = await admin.from('profiles').update({ blocked }).eq('id', body.userId!).select('id').maybeSingle();
+        if (profileError) return json({ error: 'server', message: profileError.message }, 400);
+        if (!profile) return json({ error: 'server', message: 'User profile not found' }, 404);
+      }
       return json({ ok: true });
     }
     case 'delete': {

@@ -7,9 +7,8 @@ import { ConfirmModal } from './ConfirmModal';
 import { useI18n } from '../i18n/I18nProvider';
 import { supabase } from '../lib/supabase';
 import { deleteRole, loadUserAdminData, saveRole, type UserAdminData } from '../lib/db/repository';
-import { PermissionGrid, PERMISSION_GROUPS } from './PermissionGrid';
+import { PermissionChips, PermissionGrid } from './PermissionGrid';
 import { IconButton } from './Icons';
-import type { MessageKey } from '../i18n/messages';
 
 interface RoleManagerProps {
   currentUser: Profile;
@@ -95,7 +94,7 @@ export function RoleManager({ currentUser, onNavigate, onLock, embedded = false,
                   <button className="min-w-0 flex-1 text-left" onClick={() => { setError(''); setEditing({ role, previous: role.permissions, isNew: false }); }} type="button">
                     <span className="block font-semibold text-white">{role.name}{role.is_default && <span className="ml-2 rounded-full border border-primary/60 px-2 py-0.5 text-xs text-primary">{t('roles.defaultBadge')}</span>}</span>
                     {role.description && <span className="block text-sm text-slate-400">{role.description}</span>}
-                    <span className="mt-2 flex flex-wrap gap-1.5">{PERMISSION_GROUPS.flat().filter((code) => role.permissions.includes(code)).map((code) => <span className="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-1 text-xs text-slate-200" key={code}>{t(`perm.${code}` as MessageKey)}</span>)}</span>
+                    <span className="mt-2 block"><PermissionChips permissions={role.permissions} /></span>
                   </button>
                   <span className="text-xs text-slate-400">{t('roles.userCount', { count: userCount })}</span>
                   <IconButton className="border-red-900 text-red-300 hover:bg-red-950/40" icon="delete" label={t('roles.delete')} onClick={() => setDeleting(role)} />

@@ -52,6 +52,7 @@ export interface Profile {
   details: string;
   /** Effective permissions (direct + roles, with implications). */
   permissions: string[];
+  blocked: boolean;
   modification_date: string;
 }
 

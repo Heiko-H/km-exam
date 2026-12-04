@@ -12,7 +12,7 @@ export function Login({ externalError }: LoginProps) {
   const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'login.error' | 'login.blocked' | null>(null);
   const [busy, setBusy] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
 
@@ -20,13 +20,15 @@ export function Login({ externalError }: LoginProps) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (signInError) throw signInError;
       setPassword('');
-    } catch {
-      setError(true);
+    } catch (reason) {
+      const authError = reason as { code?: string; message?: string };
+      const blocked = authError.code === 'user_banned' || /banned|ban_duration/i.test(authError.message ?? '');
+      setError(blocked ? 'login.blocked' : 'login.error');
       setPassword('');
     } finally {
       setBusy(false);
@@ -71,7 +73,7 @@ export function Login({ externalError }: LoginProps) {
               value={password}
             />
           </label>
-          {(error || externalError) && <p aria-live="polite" className="text-sm text-red-300">{externalError || t('login.error')}</p>}
+          {(error || externalError) && <p aria-live="polite" className="text-sm text-red-300">{externalError || t(error ?? 'login.error')}</p>}
           <button
             className="w-full rounded-md bg-primary px-4 py-3 font-semibold text-white hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
             disabled={busy || !email || !password}

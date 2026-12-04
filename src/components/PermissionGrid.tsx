@@ -12,6 +12,17 @@ export const PERMISSION_GROUPS: readonly (readonly string[])[] = [
   ['experimental_features'],
 ];
 
+export function PermissionChips({ permissions }: { permissions: readonly string[] }) {
+  const { t } = useI18n();
+  const selected = PERMISSION_GROUPS.flat().filter((code) => permissions.includes(code));
+
+  return <span className="flex flex-wrap gap-1.5">
+    {selected.length > 0
+      ? selected.map((code) => <span className="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-1 text-xs text-slate-200" key={code}>{t(`perm.${code}` as MessageKey)}</span>)
+      : <span className="rounded-full border border-slate-700 px-2.5 py-1 text-xs text-slate-400">{t('users.noPermissions')}</span>}
+  </span>;
+}
+
 interface PermissionGridProps {
   selected: readonly string[];
   effective?: readonly string[];

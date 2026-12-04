@@ -6,7 +6,7 @@ import type { AppRoute } from './NavigationMenu';
 import { useI18n } from '../i18n/I18nProvider';
 import { CountryCombobox } from './CountryCombobox';
 import { supabase } from '../lib/supabase';
-import { PermissionGrid } from './PermissionGrid';
+import { PermissionChips } from './PermissionGrid';
 
 interface ProfileProps {
   examiner: Examiner;
@@ -102,7 +102,7 @@ export function Profile({ examiner, examiners, onNavigate, onLock, onSave }: Pro
         </form>
         <section className="mt-5 rounded-xl border border-slate-700 bg-panel p-4 sm:p-6">
           <h2 className="mb-2 text-sm font-medium text-slate-300">{t('profile.permissions')}</h2>
-          <PermissionGrid selected={examiner.permissions} />
+          <PermissionChips permissions={examiner.permissions} />
         </section>
       </main>
     </>

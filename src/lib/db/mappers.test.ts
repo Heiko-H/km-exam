@@ -32,8 +32,9 @@ describe('db mappers', () => {
     const rows = tagToRows(tag);
     expect(tagFromRows(rows.tag, rows.translations)).toEqual(tag);
 
-    expect(profileFromRow({ id: 'e1', name: 'A', email: 'a@example.com', shortcode: 'A', country: 'DE', details: null, modification_date: '2026-01-01' }, ['read_news']))
-      .toEqual({ id: 'e1', name: 'A', email: 'a@example.com', shortcode: 'A', country: 'DE', details: '', permissions: ['read_news'], modification_date: '2026-01-01T00:00:00.000Z' });
+    expect(profileFromRow({ id: 'e1', name: 'A', email: 'a@example.com', shortcode: 'A', country: 'DE', details: null, blocked: false, modification_date: '2026-01-01' }, ['read_news']))
+      .toEqual({ id: 'e1', name: 'A', email: 'a@example.com', shortcode: 'A', country: 'DE', details: '', permissions: ['read_news'], blocked: false, modification_date: '2026-01-01T00:00:00.000Z' });
+    expect(profileFromRow({ id: 'e2', name: 'B', email: 'b@example.com', shortcode: 'B', country: 'DE', details: null, blocked: true, modification_date: '2026-01-01' }, ['read_news']).permissions).toEqual([]);
   });
 
   it('computes effective permissions from direct rights and roles like the database', () => {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type IconName = 'plus' | 'edit' | 'delete' | 'upload' | 'download' | 'play' | 'up' | 'down' | 'left' | 'right' | 'calendar' | 'check' | 'close' | 'repeat' | 'print' | 'save' | 'drag' | 'mail' | 'eye' | 'user' | 'send';
+export type IconName = 'plus' | 'edit' | 'delete' | 'upload' | 'download' | 'play' | 'up' | 'down' | 'left' | 'right' | 'calendar' | 'check' | 'close' | 'repeat' | 'print' | 'save' | 'drag' | 'mail' | 'eye' | 'user' | 'send' | 'lock' | 'unlock';
 
 const paths: Record<IconName, ReactNode> = {
   plus: <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m-7-7h14" />,
@@ -24,6 +24,8 @@ const paths: Record<IconName, ReactNode> = {
   eye: <><path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path strokeLinecap="round" strokeLinejoin="round" d="M4 21a8 8 0 0 1 16 0" /></>,
   send: <path strokeLinecap="round" strokeLinejoin="round" d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" />,
+  lock: <><rect x="5" y="10" width="14" height="11" rx="2" strokeLinecap="round" strokeLinejoin="round" /><path strokeLinecap="round" strokeLinejoin="round" d="M8 10V7a4 4 0 0 1 8 0v3" /></>,
+  unlock: <><rect x="5" y="10" width="14" height="11" rx="2" strokeLinecap="round" strokeLinejoin="round" /><path strokeLinecap="round" strokeLinejoin="round" d="M8 10V7a4 4 0 0 1 7.5-2" /></>,
 };
 
 export function Icon({ name, className = 'h-5 w-5' }: { name: IconName; className?: string }) {

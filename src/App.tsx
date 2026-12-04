@@ -40,11 +40,11 @@ export default function App() {
   const [route, setRoute] = useState<AppRoute>('home');
   const [checkingSession, setCheckingSession] = useState(true);
   const [checkingProfile, setCheckingProfile] = useState(false);
-  const [loginError, setLoginError] = useState<'login.noExaminer' | 'login.sessionError' | null>(null);
+  const [loginError, setLoginError] = useState<'login.noExaminer' | 'login.sessionError' | 'login.blocked' | null>(null);
   const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryLink(window.location.hash));
 
-  const lockApp = useCallback(() => {
-    setLoginError(null);
+  const lockApp = useCallback((error?: 'login.blocked') => {
+    setLoginError(error ?? null);
     setSession(null);
     setData(null);
     setEvents([]);
@@ -111,8 +111,11 @@ export default function App() {
         }
         if (!active) return;
         if (!currentExaminer) {
-          setLoginError('login.noExaminer');
-          await supabase.auth.signOut();
+          lockApp('login.blocked');
+          return;
+        }
+        if (currentExaminer.blocked) {
+          lockApp('login.blocked');
           return;
         }
         setExaminer(currentExaminer);
@@ -137,7 +140,38 @@ export default function App() {
     void loadExaminer();
 
     return () => { active = false; };
-  }, [session?.user.id]);
+  }, [session?.user.id, lockApp]);
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    let checking = false;
+    const checkBlocked = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const profile = await loadOwnProfile(supabase, session.user.id);
+        if (active && (!profile || profile.blocked)) lockApp('login.blocked');
+      } catch {
+        // Ignore network errors to avoid logging out while offline.
+      } finally {
+        checking = false;
+      }
+    };
+    const onFocus = () => { void checkBlocked(); };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void checkBlocked();
+    };
+    const interval = window.setInterval(() => { void checkBlocked(); }, 60_000);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [session?.user.id, lockApp]);
 
   useEffect(() => {
     if (!session) return;
